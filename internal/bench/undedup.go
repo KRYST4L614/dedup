@@ -104,5 +104,10 @@ func runUndedup(ctx context.Context, cfg Config, root string, repeat int) (resul
 		LiveUniqueBytes: result.LogicalBytes,
 		ContainerBytes:  result.LogicalBytes,
 	}
+	if result.LogicalBytes > 0 {
+		result.Stats.DedupRatio = 1
+		result.Stats.StorageRatio = 1
+	}
+
 	return result, nil
 }

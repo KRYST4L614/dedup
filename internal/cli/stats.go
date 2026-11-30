@@ -2,6 +2,7 @@ package cli
 
 import (
 	"dedup/internal/dedup"
+	"dedup/internal/format"
 	"dedup/internal/storage/fs"
 	"dedup/internal/storage/mongodb"
 	"fmt"
@@ -53,7 +54,8 @@ func printStats(output io.Writer, s dedup.Stats) error {
 		{"Unique blocks (all)", fmt.Sprint(s.UniqueChunks)},
 		{"Original data", humanBytes(s.LogicalBytes)},
 		{"Unique data in use", humanBytes(s.LiveUniqueBytes)},
-		{"Data reduction", fmt.Sprintf("%.2f%%", s.DataSavingPercent)},
+		{"Deduplication ratio", format.Ratio(s.DedupRatio)},
+		{"Storage ratio", format.Ratio(s.StorageRatio)},
 		{"Binary containers", humanBytes(s.ContainerBytes)},
 	}
 	for _, row := range rows {

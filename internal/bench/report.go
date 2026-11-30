@@ -6,19 +6,19 @@ import (
 	"text/tabwriter"
 
 	"dedup/internal/dedup"
+	"dedup/internal/format"
 )
 
 type Result struct {
-	Mode                 string
-	Repeat               int
-	Hash                 string
-	BlockSize            int
-	Files                int64
-	LogicalBytes         int64
-	WriteSeconds         float64
-	ReadSeconds          float64
-	Stats                dedup.Stats
-	StorageSavingPercent float64
+	Mode         string
+	Repeat       int
+	Hash         string
+	BlockSize    int
+	Files        int64
+	LogicalBytes int64
+	WriteSeconds float64
+	ReadSeconds  float64
+	Stats        dedup.Stats
 }
 
 func PrintResults(output io.Writer, results []Result) error {
@@ -28,7 +28,7 @@ func PrintResults(output io.Writer, results []Result) error {
 
 	w := tabwriter.NewWriter(output, 0, 4, 2, ' ', 0)
 	header := "RUN\tMODE\tHASH\tBLOCK (B)\tINPUT (B)\tWRITE (MiB/s)\tREAD (MiB/s)\t" +
-		"DATA REDUCTION (%)\tDATA REDUCTION WITH META (%)"
+		"DEDUP RATIO\tSTORAGE RATIO"
 	if _, err := fmt.Fprintln(w, header); err != nil {
 		return err
 	}
@@ -39,10 +39,10 @@ func PrintResults(output io.Writer, results []Result) error {
 			hash, block = "-", "-"
 		}
 
-		if _, err := fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%d\t%.2f\t%.2f\t%.2f\t%.2f\n",
+		if _, err := fmt.Fprintf(w, "%d\t%s\t%s\t%s\t%d\t%.2f\t%.2f\t%s\t%s\n",
 			r.Repeat, r.Mode, hash, block, r.LogicalBytes,
 			rate(r.LogicalBytes, r.WriteSeconds), rate(r.LogicalBytes, r.ReadSeconds),
-			r.Stats.DataSavingPercent, r.StorageSavingPercent); err != nil {
+			format.Ratio(r.Stats.DedupRatio), format.Ratio(r.Stats.StorageRatio)); err != nil {
 			return err
 		}
 	}

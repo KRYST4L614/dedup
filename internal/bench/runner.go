@@ -289,21 +289,7 @@ func runDedup(
 	}
 
 	result.Stats, err = repo.Stats(ctx, size)
-	if err != nil {
-		return result, err
-	}
-
-	metadataBytes, err := repo.StorageBytes(ctx)
-	if err != nil {
-		return result, err
-	}
-
-	if result.LogicalBytes > 0 {
-		totalBytes := size + metadataBytes
-		result.StorageSavingPercent = 100 * (1 - float64(totalBytes)/float64(result.LogicalBytes))
-	}
-
-	return result, nil
+	return result, err
 }
 
 func removeRun(root, dir string) error {

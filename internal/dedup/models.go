@@ -27,10 +27,11 @@ type Page struct {
 }
 
 type Stats struct {
-	Objects           int64   `json:"objects"`
-	LogicalBytes      int64   `json:"logical_bytes"`
-	UniqueChunks      int64   `json:"unique_chunks"`
-	ContainerBytes    int64   `json:"container_bytes"`
-	DataSavingPercent float64 `json:"data_saving_percent"`
-	LiveUniqueBytes   int64   `json:"live_unique_bytes"`
+	Objects         int64   `json:"objects"`
+	LogicalBytes    int64   `json:"logical_bytes"`
+	UniqueChunks    int64   `json:"unique_chunks"`
+	ContainerBytes  int64   `json:"container_bytes"`
+	DedupRatio      float64 `json:"dedup_ratio"`
+	StorageRatio    float64 `json:"storage_ratio"`
+	LiveUniqueBytes int64   `json:"live_unique_bytes"`
 }

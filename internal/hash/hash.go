@@ -11,7 +11,7 @@ import (
 	"sync"
 )
 
-const maxWorkers = 8
+const maxWorkers = 12
 
 type Hasher struct {
 	Algorithm string

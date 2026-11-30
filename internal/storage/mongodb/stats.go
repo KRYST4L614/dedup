@@ -45,8 +45,18 @@ func (r *Repository) Stats(ctx context.Context, containerBytes int64) (dedup.Sta
 		}
 	}
 
-	if s.LogicalBytes > 0 {
-		s.DataSavingPercent = 100 * (1 - float64(s.LiveUniqueBytes)/float64(s.LogicalBytes))
+	if s.LiveUniqueBytes > 0 {
+		s.DedupRatio = float64(s.LogicalBytes) / float64(s.LiveUniqueBytes)
+	}
+
+	metadataBytes, err := r.StorageBytes(ctx)
+	if err != nil {
+		return s, err
+	}
+
+	totalBytes := containerBytes + metadataBytes
+	if totalBytes > 0 {
+		s.StorageRatio = float64(s.LogicalBytes) / float64(totalBytes)
 	}
 
 	return s, nil
