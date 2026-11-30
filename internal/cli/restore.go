@@ -1,0 +1,65 @@
+package cli
+
+import (
+	"os"
+
+	"sabd/internal/dedup"
+	"sabd/internal/storage/fs"
+	"sabd/internal/storage/mongodb"
+
+	"github.com/spf13/cobra"
+)
+
+func (a *app) restoreCommand() *cobra.Command {
+	var output string
+
+	cmd := &cobra.Command{
+		Use:   "restore <object-id>",
+		Short: "Restore one file and verify its full SHA-256",
+		Args:  cobra.ExactArgs(1),
+
+		RunE: func(cmd *cobra.Command, args []string) error {
+			return a.withStore(cmd.Context(), func(s *dedup.Service, _ *mongodb.Repository, _ *fs.Store) error {
+				f, err := createOutput(output)
+				if err != nil {
+					return err
+				}
+
+				ok := false
+				defer func() {
+					_ = f.Close()
+					if !ok {
+						_ = os.Remove(output)
+					}
+				}()
+
+				object, err := s.Restore(cmd.Context(), args[0], f)
+				if err != nil {
+					return err
+				}
+
+				if err := f.Sync(); err != nil {
+					return err
+				}
+
+				if err := f.Close(); err != nil {
+					return err
+				}
+
+				ok = true
+				return printJSON(
+					cmd,
+					map[string]any{
+						"object_id": object.ID,
+						"output":    output,
+						"bytes":     object.Size,
+						"verified":  true,
+					},
+				)
+			})
+		},
+	}
+	cmd.Flags().StringVarP(&output, "output", "o", "", "Output file (must not exist)")
+	_ = cmd.MarkFlagRequired("output")
+	return cmd
+}

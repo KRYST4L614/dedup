@@ -1,0 +1,109 @@
+package cli
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"sabd/internal/config"
+	"sabd/internal/dedup"
+	"sabd/internal/storage/fs"
+	"sabd/internal/storage/mongodb"
+
+	"github.com/spf13/cobra"
+)
+
+type app struct{ config config.Config }
+
+func NewRoot() *cobra.Command {
+	a := &app{config: config.Default()}
+	root := &cobra.Command{
+		Use:           "sabd",
+		Short:         "Block-level deduplication research prototype",
+		SilenceUsage:  true,
+		SilenceErrors: true,
+	}
+	root.PersistentFlags().StringVar(
+		&a.config.MongoURI,
+		"mongo-uri",
+		a.config.MongoURI,
+		"MongoDB replica-set URI (or SABD_MONGO_URI)",
+	)
+	root.PersistentFlags().StringVar(
+		&a.config.Database,
+		"database",
+		a.config.Database,
+		"MongoDB database (or SABD_DATABASE)",
+	)
+	root.PersistentFlags().StringVar(
+		&a.config.DataDir,
+		"data-dir",
+		a.config.DataDir,
+		"Block storage directory (or SABD_DATA_DIR)",
+	)
+	root.AddCommand(
+		a.uploadCommand(),
+		a.restoreCommand(),
+		a.statsCommand(),
+		a.listCommand(),
+		a.fetchCommand(),
+		a.benchCommand(),
+	)
+	return root
+}
+
+func (a *app) withStore(ctx context.Context, fn func(*dedup.Service, *mongodb.Repository, *fs.Store) error) error {
+	if err := a.config.Validate(); err != nil {
+		return err
+	}
+
+	unlock, err := fs.Lock(a.config.DataDir)
+	if err != nil {
+		return err
+	}
+
+	defer unlock()
+
+	store, err := fs.Open(filepath.Join(a.config.DataDir, "blocks"))
+	if err != nil {
+		return err
+	}
+
+	defer store.Close()
+
+	repo, err := mongodb.Open(ctx, a.config.MongoURI, a.config.Database, a.config.DataDir)
+	if err != nil {
+		return err
+	}
+
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+
+		_ = repo.Close(cleanup)
+	}()
+
+	service := &dedup.Service{Repo: repo, Store: store, CacheEntries: dedup.DefaultCacheEntries}
+	if err := service.Recover(ctx); err != nil {
+		return fmt.Errorf("recover pending objects: %w", err)
+	}
+
+	return fn(service, repo, store)
+}
+
+func printJSON(cmd *cobra.Command, value any) error {
+	encoder := json.NewEncoder(cmd.OutOrStdout())
+	encoder.SetIndent("", "  ")
+	return encoder.Encode(value)
+}
+
+func createOutput(filename string) (*os.File, error) {
+	if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
+		return nil, err
+	}
+
+	return os.OpenFile(filename, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+}

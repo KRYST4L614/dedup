@@ -1,0 +1,9 @@
+/.idea/
+/bin/
+/data/
+/cache/
+/results/
+/tmp/
+/.env
+*.exe
+__pycache__/

@@ -1,0 +1,18 @@
+{
+  "sources": [
+    "cache/linux-6.6.1.tar.gz"
+  ],
+  "block_sizes": [
+    64,
+    4096
+  ],
+  "hashes": [
+    "sha256"
+  ],
+  "hash_bits": 8,
+  "unsafe_hash_only": true,
+  "repeats": 1,
+  "archive": "auto",
+  "max_files": 100,
+  "max_bytes": 1048576
+}
