@@ -1,3 +1,5 @@
+// Ограниченный LRU-кеш кандидатов для поиска повторных блоков. Уменьшает число запросов к
+// MongoDB и ограничивает память при большом количестве коллизий.
 package dedup
 
 import (
@@ -19,10 +21,12 @@ type cacheItem struct {
 	weight int
 }
 
+// newCandidateCache создаёт пустой кеш с ограничением суммарного веса сохранённых кандидатов.
 func newCandidateCache(limit int) *candidateCache {
 	return &candidateCache{limit: limit, order: list.New(), items: make(map[string]*list.Element)}
 }
 
+// get возвращает кешированный список и помечает его как недавно использованный.
 func (c *candidateCache) get(key string) ([]Chunk, bool) {
 	e, ok := c.items[key]
 	if !ok {
@@ -33,6 +37,7 @@ func (c *candidateCache) get(key string) ([]Chunk, bool) {
 	return e.Value.(cacheItem).chunks, true
 }
 
+// put сохраняет копию списка и вытесняет старые записи; слишком большой список не кеширует.
 func (c *candidateCache) put(key string, chunks []Chunk) {
 	if e, ok := c.items[key]; ok {
 		c.weight -= e.Value.(cacheItem).weight
@@ -62,6 +67,8 @@ func (c *candidateCache) put(key string, chunks []Chunk) {
 	c.weight += weight
 }
 
+// candidates собирает кандидатов из кеша, запрашивает недостающие хеши одним обращением к БД и
+// обновляет счётчики обращений.
 func (s *Service) candidates(ctx context.Context, algorithm string, hashes []string) (map[string][]Chunk, error) {
 	if s.CacheEntries > 0 && (s.cache == nil || s.cache.limit != s.CacheEntries) {
 		s.cache = newCandidateCache(s.CacheEntries)

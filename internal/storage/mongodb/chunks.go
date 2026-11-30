@@ -1,15 +1,18 @@
+// Операции MongoDB над метаданными уникальных блоков. Выполняет пакетный поиск, вставку новых
+// блоков и изменение числа ссылок.
 package mongodb
 
 import (
 	"context"
 	"fmt"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
+// Candidates находит кандидатов по алгоритму и набору хешей для последующего сравнения байтов.
 func (r *Repository) Candidates(ctx context.Context, algorithm string, hashes []string) ([]dedup.Chunk, error) {
 	return r.findChunks(
 		ctx,
@@ -17,10 +20,12 @@ func (r *Repository) Candidates(ctx context.Context, algorithm string, hashes []
 	)
 }
 
+// Chunks получает метаданные блоков по ID для восстановления файла по странице ссылок.
 func (r *Repository) Chunks(ctx context.Context, ids []string) ([]dedup.Chunk, error) {
 	return r.findChunks(ctx, bson.M{"_id": bson.M{"$in": hexVariants(ids...)}})
 }
 
+// findChunks выполняет запрос блоков и преобразует BSON-документы в модели сервиса.
 func (r *Repository) findChunks(ctx context.Context, filter bson.M) ([]dedup.Chunk, error) {
 	cursor, err := r.db.Collection("chunks").Find(ctx, filter)
 	if err != nil {
@@ -40,6 +45,7 @@ func (r *Repository) findChunks(ctx context.Context, filter bson.M) ([]dedup.Chu
 	return result, err
 }
 
+// AddChunks вставляет пакет метаданных после синхронизации соответствующих байтов на диске.
 func (r *Repository) AddChunks(ctx context.Context, chunks []dedup.Chunk) error {
 	if len(chunks) == 0 {
 		return nil
@@ -54,6 +60,8 @@ func (r *Repository) AddChunks(ctx context.Context, chunks []dedup.Chunk) error 
 	return err
 }
 
+// changeRefs суммирует повторные ID и пакетно меняет счётчики ссылок, проверяя наличие всех
+// блоков.
 func (r *Repository) changeRefs(ctx context.Context, ids []string, direction int64) error {
 	counts := make(map[string]int64)
 	for _, id := range ids {

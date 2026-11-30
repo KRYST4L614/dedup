@@ -10,7 +10,6 @@
     "sha256"
   ],
   "hash_bits": 8,
-  "unsafe_hash_only": true,
   "repeats": 1,
   "archive": "auto",
   "max_files": 100,

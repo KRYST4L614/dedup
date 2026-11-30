@@ -1,3 +1,5 @@
+// Сценарий загрузки: разбивает файл, ищет совпадающие блоки и сохраняет новые. Публикует
+// страницы ссылок после записи данных и завершает объект с контрольной суммой файла.
 package dedup
 
 import (
@@ -10,9 +12,10 @@ import (
 	"io"
 	"time"
 
-	"sabd/internal/chunker"
+	"dedup/internal/chunker"
 )
 
+// NewID создаёт случайный 128-битный ID и возвращает hex-строку для объектов, блоков и партий.
 func NewID() string {
 	var value [16]byte
 
@@ -23,6 +26,8 @@ func NewID() string {
 	return hex.EncodeToString(value[:])
 }
 
+// Upload загружает поток пакетами, сравнивает кандидатов побайтово и сохраняет порядок блоков.
+// При успехе публикует объект, при ошибке откатывает его ссылки.
 func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (object Object, err error) {
 	if err = chunker.ValidateSize(opt.BlockSize); err != nil {
 		return object, err
@@ -34,11 +39,12 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 
 	object = Object{ID: NewID(), BatchID: opt.BatchID, Name: opt.Name,
 		State: "pending", BlockSize: opt.BlockSize, Algorithm: opt.Hasher.Key(),
-		HashOnly: opt.HashOnly, CreatedAt: time.Now().UTC()}
+		CreatedAt: time.Now().UTC()}
 	if err = s.Repo.CreateObject(ctx, object); err != nil {
 		return object, err
 	}
 
+	// При ошибке откатывает ссылки объекта с отдельным контекстом для завершения очистки.
 	defer func() {
 		if err != nil {
 			cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
@@ -101,12 +107,6 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 			for _, candidate := range byHash[hashes[i]] {
 				if candidate.Size != len(block) {
 					continue
-				}
-
-				if opt.HashOnly {
-					copy := candidate
-					match = &copy
-					break
 				}
 
 				stored, readErr := s.read(candidate)

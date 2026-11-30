@@ -1,3 +1,5 @@
+// Сборка CLI: регистрирует команды и общие флаги, открывает хранилища. Содержит общие операции
+// вывода JSON и безопасного создания выходных файлов.
 package cli
 
 import (
@@ -8,53 +10,58 @@ import (
 	"path/filepath"
 	"time"
 
-	"sabd/internal/config"
-	"sabd/internal/dedup"
-	"sabd/internal/storage/fs"
-	"sabd/internal/storage/mongodb"
+	"dedup/internal/config"
+	"dedup/internal/dedup"
+	"dedup/internal/storage/fs"
+	"dedup/internal/storage/mongodb"
 
 	"github.com/spf13/cobra"
 )
 
 type app struct{ config config.Config }
 
+// NewRoot создаёт корневую команду Cobra и подключает команды с общими настройками.
 func NewRoot() *cobra.Command {
 	a := &app{config: config.Default()}
 	root := &cobra.Command{
-		Use:           "sabd",
+		Use:           "dedup",
 		Short:         "Block-level deduplication research prototype",
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		CompletionOptions: cobra.CompletionOptions{
+			DisableDefaultCmd: true,
+		},
 	}
 	root.PersistentFlags().StringVar(
 		&a.config.MongoURI,
 		"mongo-uri",
 		a.config.MongoURI,
-		"MongoDB replica-set URI (or SABD_MONGO_URI)",
+		"MongoDB replica-set URI",
 	)
 	root.PersistentFlags().StringVar(
 		&a.config.Database,
 		"database",
 		a.config.Database,
-		"MongoDB database (or SABD_DATABASE)",
+		"MongoDB database",
 	)
 	root.PersistentFlags().StringVar(
 		&a.config.DataDir,
 		"data-dir",
 		a.config.DataDir,
-		"Block storage directory (or SABD_DATA_DIR)",
+		"Block storage directory",
 	)
 	root.AddCommand(
 		a.uploadCommand(),
 		a.restoreCommand(),
 		a.statsCommand(),
 		a.listCommand(),
-		a.fetchCommand(),
 		a.benchCommand(),
 	)
 	return root
 }
 
+// withStore блокирует каталог, открывает MongoDB и контейнеры, восстанавливает незавершённые
+// операции и вызывает обработчик с готовыми зависимостями.
 func (a *app) withStore(ctx context.Context, fn func(*dedup.Service, *mongodb.Repository, *fs.Store) error) error {
 	if err := a.config.Validate(); err != nil {
 		return err
@@ -79,6 +86,7 @@ func (a *app) withStore(ctx context.Context, fn func(*dedup.Service, *mongodb.Re
 		return err
 	}
 
+	// Закрывает MongoDB с отдельным таймаутом даже после отмены основной команды.
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
@@ -94,12 +102,15 @@ func (a *app) withStore(ctx context.Context, fn func(*dedup.Service, *mongodb.Re
 	return fn(service, repo, store)
 }
 
+// printJSON печатает результат команды как форматированный JSON в её выходной поток.
 func printJSON(cmd *cobra.Command, value any) error {
 	encoder := json.NewEncoder(cmd.OutOrStdout())
 	encoder.SetIndent("", "  ")
 	return encoder.Encode(value)
 }
 
+// createOutput создаёт родительские каталоги и новый выходной файл, исключая перезапись
+// существующего.
 func createOutput(filename string) (*os.File, error) {
 	if err := os.MkdirAll(filepath.Dir(filename), 0755); err != nil {
 		return nil, err

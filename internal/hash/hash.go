@@ -1,3 +1,5 @@
+// Вычисление отпечатков блоков с помощью MD5, SHA-256 и SHA-512. Поддерживает ограниченное число
+// обработчиков и усечение хеша для исследования коллизий.
 package hash
 
 import (
@@ -18,6 +20,8 @@ type Hasher struct {
 	newHash   func() stdhash.Hash
 }
 
+// SumBatch вычисляет хеши пакета с ограниченным параллелизмом и сохранением порядка результатов.
+// Маленькие пакеты обрабатывает последовательно, переиспользуя состояние хеша.
 func (h Hasher) SumBatch(ctx context.Context, blocks [][]byte, workers int) ([]string, error) {
 	if workers < 0 || workers > 256 {
 		return nil, fmt.Errorf("workers must be between 0 and 256")
@@ -48,6 +52,7 @@ func (h Hasher) SumBatch(ctx context.Context, blocks [][]byte, workers int) ([]s
 
 	var wg sync.WaitGroup
 
+	// Обрабатывает долю пакета одним работником, переиспользуя состояние хеша и буфер суммы.
 	run := func(worker int) {
 		x := h.newHash()
 		buffer := make([]byte, 0, x.Size())
@@ -73,6 +78,7 @@ func (h Hasher) SumBatch(ctx context.Context, blocks [][]byte, workers int) ([]s
 
 	for worker := 0; worker < workers; worker++ {
 		wg.Add(1)
+		// Запускает работника и уведомляет группу ожидания о завершении его доли пакета.
 		go func(worker int) { defer wg.Done(); run(worker) }(worker)
 	}
 
@@ -80,6 +86,7 @@ func (h Hasher) SumBatch(ctx context.Context, blocks [][]byte, workers int) ([]s
 	return results, ctx.Err()
 }
 
+// New выбирает алгоритм и проверяет длину отпечатка; значение bits=0 включает полный хеш.
 func New(algorithm string, bits int) (Hasher, error) {
 	h := Hasher{Algorithm: algorithm}
 	switch algorithm {
@@ -106,8 +113,10 @@ func New(algorithm string, bits int) (Hasher, error) {
 	return h, nil
 }
 
+// Key возвращает ключ алгоритма и длины отпечатка для разделения пространств поиска в индексе.
 func (h Hasher) Key() string { return fmt.Sprintf("%s:%d", h.Algorithm, h.Bits) }
 
+// Sum вычисляет отпечаток одного блока, при необходимости усекает его и возвращает hex-строку.
 func (h Hasher) Sum(data []byte) string {
 	x := h.newHash()
 	_, _ = x.Write(data)

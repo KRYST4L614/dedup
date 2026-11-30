@@ -1,3 +1,5 @@
+// Исполнитель bench: читает матрицу параметров и запускает повторные измерения. Изолирует
+// прогоны, выводит результаты в CLI и очищает временные контейнеры и базы.
 package bench
 
 import (
@@ -11,13 +13,13 @@ import (
 	"strings"
 	"time"
 
-	"sabd/internal/chunker"
-	"sabd/internal/config"
-	"sabd/internal/dedup"
-	"sabd/internal/hash"
-	"sabd/internal/source"
-	"sabd/internal/storage/fs"
-	"sabd/internal/storage/mongodb"
+	"dedup/internal/chunker"
+	"dedup/internal/config"
+	"dedup/internal/dedup"
+	"dedup/internal/hash"
+	"dedup/internal/source"
+	"dedup/internal/storage/fs"
+	"dedup/internal/storage/mongodb"
 )
 
 type Config struct {
@@ -25,7 +27,6 @@ type Config struct {
 	BlockSizes   []int    `json:"block_sizes"`
 	Hashes       []string `json:"hashes"`
 	HashBits     int      `json:"hash_bits"`
-	HashOnly     bool     `json:"unsafe_hash_only"`
 	Repeats      int      `json:"repeats"`
 	MaxFiles     int      `json:"max_files"`
 	MaxBytes     int64    `json:"max_bytes"`
@@ -34,6 +35,7 @@ type Config struct {
 	CacheEntries *int     `json:"cache_entries"`
 }
 
+// Load читает JSON-конфигурацию, проверяет параметры обработки и наличие локальных источников.
 func Load(filename string) (Config, error) {
 	var cfg Config
 
@@ -93,10 +95,6 @@ func Load(filename string) (Config, error) {
 	}
 
 	for _, target := range cfg.Sources {
-		if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
-			return cfg, fmt.Errorf("bench requires local sources for reproducibility; use fetch first")
-		}
-
 		if _, err := os.Stat(target); err != nil {
 			return cfg, err
 		}
@@ -105,6 +103,8 @@ func Load(filename string) (Config, error) {
 	return cfg, nil
 }
 
+// Run выполняет baseline и все сочетания настроек, печатает собранные результаты и удаляет
+// временный каталог.
 func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writer) (err error) {
 	if err := app.Validate(); err != nil {
 		return err
@@ -114,11 +114,12 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 		return fmt.Errorf("base database name must be at most 32 bytes for bench suffixes")
 	}
 
-	root, err := os.MkdirTemp("", "sabd-bench-")
+	root, err := os.MkdirTemp("", "dedup-bench-")
 	if err != nil {
 		return err
 	}
 
+	// Удаляет общий временный каталог bench после завершения или ошибки.
 	defer func() {
 		if cleanupErr := removeRun(os.TempDir(), root); err == nil {
 			err = cleanupErr
@@ -127,6 +128,7 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 
 	var results []Result
 
+	// Печатает уже собранные результаты даже при прерывании последующего прогона.
 	defer func() {
 		if printErr := PrintResults(output, results); err == nil {
 			err = printErr
@@ -183,6 +185,8 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 	return nil
 }
 
+// walkSources последовательно передаёт выбранные файлы всех источников обработчику с лимитами
+// конфигурации.
 func walkSources(ctx context.Context, cfg Config, visit source.Visitor) error {
 	for _, target := range cfg.Sources {
 		if err := source.Walk(
@@ -202,6 +206,8 @@ func walkSources(ctx context.Context, cfg Config, visit source.Visitor) error {
 	return nil
 }
 
+// runDedup измеряет загрузку и восстановление в отдельном хранилище, учитывает ошибки
+// целостности и собирает статистику до удаления временной базы.
 func runDedup(
 	ctx context.Context,
 	app config.Config,
@@ -224,7 +230,6 @@ func runDedup(
 		RunID:        id,
 		Repeat:       repeat,
 		Hash:         algorithm,
-		HashOnly:     cfg.HashOnly,
 		BlockSize:    blockSize,
 		Workers:      cfg.Workers,
 		CacheEntries: cacheEntries,
@@ -247,6 +252,7 @@ func runDedup(
 		return result, err
 	}
 
+	// Удаляет базу и контейнеры отдельного прогона, затем закрывает подключение.
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -271,6 +277,7 @@ func runDedup(
 	var ids []string
 
 	start := time.Now()
+	// Загружает очередной файл и учитывает его ID и размер для измерения восстановления.
 	err = walkSources(ctx, cfg, func(name string, reader io.Reader) error {
 		object, err := service.Upload(
 			ctx,
@@ -280,7 +287,6 @@ func runDedup(
 				Name:      name,
 				Hasher:    h,
 				BlockSize: blockSize,
-				HashOnly:  cfg.HashOnly,
 				Workers:   cfg.Workers,
 			},
 		)
@@ -327,6 +333,8 @@ func runDedup(
 	return result, err
 }
 
+// removeRun удаляет каталог прогона после проверки, что его абсолютный путь находится внутри
+// заданного корня.
 func removeRun(root, dir string) error {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {

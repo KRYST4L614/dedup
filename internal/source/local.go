@@ -1,3 +1,5 @@
+// Выбор и обход локального источника: отдельного файла или каталога. Передаёт содержимое
+// обработчику и завершает выборку при достижении заданных лимитов.
 package source
 
 import (
@@ -5,13 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
-	"path"
 	"path/filepath"
-	"strings"
 )
 
+// Walk проверяет параметры источника и запускает обход, считая достижение лимита штатным
+// завершением.
 func Walk(ctx context.Context, target string, opt Options, visit Visitor) error {
 	if opt.Archive == "" {
 		opt.Archive = "auto"
@@ -34,19 +35,8 @@ func Walk(ctx context.Context, target string, opt Options, visit Visitor) error 
 	return err
 }
 
+// walk открывает локальный файл или обходит каталог для обработки содержащихся в нём файлов.
 func (w *walker) walk(target string) error {
-	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
-		r, err := OpenHTTP(w.ctx, target)
-		if err != nil {
-			return err
-		}
-
-		defer r.Close()
-
-		u, _ := url.Parse(target)
-		return w.stream(path.Base(u.Path), -1, r)
-	}
-
 	info, err := os.Stat(target)
 	if err != nil {
 		return err
@@ -56,6 +46,7 @@ func (w *walker) walk(target string) error {
 		return w.local(target, filepath.Base(target))
 	}
 
+	// Обрабатывает обычные файлы каталога, пропуская каталоги и символические ссылки.
 	return filepath.WalkDir(target, func(filename string, entry fs.DirEntry, walkErr error) error {
 		if walkErr != nil {
 			return walkErr
@@ -83,6 +74,7 @@ func (w *walker) walk(target string) error {
 	})
 }
 
+// local открывает обычный локальный файл и передаёт его поток на распаковку или обработку.
 func (w *walker) local(filename, name string) error {
 	f, err := os.Open(filename)
 	if err != nil {

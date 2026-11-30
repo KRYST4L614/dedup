@@ -1,3 +1,5 @@
+// Индексы коллекций MongoDB для поиска блоков, объектов и страниц ссылок. Разрешает коллизии
+// хешей и обеспечивает уникальность номера страницы внутри объекта.
 package mongodb
 
 import (
@@ -8,6 +10,7 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
+// ensureIndexes создаёт индексы поиска и уникальный индекс страниц перед работой репозитория.
 func (r *Repository) ensureIndexes(ctx context.Context) error {
 	indexes := map[string][]mongo.IndexModel{
 		"chunks": {

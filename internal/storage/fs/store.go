@@ -1,3 +1,5 @@
+// Локальное хранилище уникальных блоков в бинарных контейнерах. Читает блоки по смещению и
+// длине, синхронизирует запись и кеширует открытые файлы чтения.
 package fs
 
 import (
@@ -7,7 +9,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 )
 
 const containerLimit = 256 * 1024 * 1024
@@ -22,6 +24,7 @@ type Store struct {
 	dirty       bool
 }
 
+// Open создаёт каталог при необходимости и подготавливает файловое хранилище к работе.
 func Open(dir string) (*Store, error) {
 	if err := os.MkdirAll(dir, 0755); err != nil {
 		return nil, err
@@ -30,6 +33,8 @@ func Open(dir string) (*Store, error) {
 	return &Store{dir: dir, readers: make(map[string]*os.File)}, nil
 }
 
+// Append дописывает байты блока и возвращает имя контейнера со смещением. При заполнении
+// контейнера синхронизирует его и открывает следующий.
 func (s *Store) Append(data []byte) (string, int64, error) {
 	if s.file == nil || s.offset+int64(len(data)) > containerLimit {
 		if err := s.closeWriter(); err != nil {
@@ -56,10 +61,13 @@ func (s *Store) Append(data []byte) (string, int64, error) {
 	return s.name, offset, err
 }
 
+// Read читает блок в отдельный буфер по сохранённым метаданным его расположения.
 func (s *Store) Read(c dedup.Chunk) ([]byte, error) {
 	return s.ReadInto(c, nil)
 }
 
+// ReadInto проверяет расположение блока и читает его, переиспользуя буфер достаточной ёмкости.
+// Возвращённые байты действуют до следующего использования этого буфера.
 func (s *Store) ReadInto(c dedup.Chunk, buffer []byte) ([]byte, error) {
 	if filepath.Base(c.File) != c.File || strings.ContainsAny(c.File, `/\:`) ||
 		c.Offset < 0 || c.Size < 1 || c.Size > 16*1024*1024 {
@@ -100,6 +108,7 @@ func (s *Store) ReadInto(c dedup.Chunk, buffer []byte) ([]byte, error) {
 	return data, err
 }
 
+// Sync синхронизирует изменённый контейнер с диском перед публикацией расположений блоков в БД.
 func (s *Store) Sync() error {
 	if s.file == nil || !s.dirty {
 		return nil
@@ -113,6 +122,8 @@ func (s *Store) Sync() error {
 	return nil
 }
 
+// closeWriter синхронизирует и закрывает активный контейнер перед сменой файла или завершением
+// работы.
 func (s *Store) closeWriter() error {
 	if s.file == nil {
 		return nil
@@ -127,6 +138,7 @@ func (s *Store) closeWriter() error {
 	return err
 }
 
+// Close завершает запись и закрывает кешированные файлы чтения, освобождая дескрипторы.
 func (s *Store) Close() error {
 	err := s.closeWriter()
 	for name, f := range s.readers {
@@ -141,6 +153,7 @@ func (s *Store) Close() error {
 	return err
 }
 
+// Bytes суммирует длины бинарных контейнеров для учёта фактически записанных байтов.
 func (s *Store) Bytes() (int64, error) {
 	entries, err := os.ReadDir(s.dir)
 	if err != nil {

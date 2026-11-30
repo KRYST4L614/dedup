@@ -1,3 +1,5 @@
+// Восстановление исходного файла по страницам ссылок на блоки. Проверяет размер, количество
+// блоков и полный SHA-256 восстановленного содержимого.
 package dedup
 
 import (
@@ -11,6 +13,8 @@ import (
 
 var ErrVerification = errors.New("restoration verification failed")
 
+// Restore читает блоки завершённого объекта в исходном порядке и записывает их получателю,
+// возвращая ошибку при несовпадении контрольных характеристик.
 func (s *Service) Restore(ctx context.Context, id string, w io.Writer) (Object, error) {
 	object, err := s.Repo.Object(ctx, id)
 	if err != nil {
@@ -26,6 +30,7 @@ func (s *Service) Restore(ctx context.Context, id string, w io.Writer) (Object, 
 
 	var size, count int64
 
+	// Получает блоки страницы и передаёт их байты получателю в исходном порядке.
 	err = s.Repo.Pages(ctx, id, func(page Page) error {
 		if err := ctx.Err(); err != nil {
 			return err

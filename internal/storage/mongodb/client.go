@@ -1,3 +1,5 @@
+// Подключение к MongoDB replica set и обёртка транзакций. Создаёт индексы и проверяет связь базы
+// с выбранным каталогом блоков.
 package mongodb
 
 import (
@@ -18,6 +20,8 @@ type Repository struct {
 	db     *mongo.Database
 }
 
+// Open подключается к MongoDB, проверяет replica set и каталог хранения, затем подготавливает
+// индексы.
 func Open(ctx context.Context, uri, database, dataDir string) (*Repository, error) {
 	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetServerSelectionTimeout(8 * time.Second))
 	if err != nil {
@@ -67,8 +71,11 @@ func Open(ctx context.Context, uri, database, dataDir string) (*Repository, erro
 	return r, nil
 }
 
+// Close закрывает клиент MongoDB и освобождает его соединения.
 func (r *Repository) Close(ctx context.Context) error { return r.client.Disconnect(ctx) }
 
+// transaction запускает обработчик в транзакции со snapshot-чтением и majority-подтверждением
+// для согласованного изменения ссылок и счётчиков.
 func (r *Repository) transaction(ctx context.Context, fn func(context.Context) error) error {
 	session, err := r.client.StartSession()
 	if err != nil {
@@ -77,6 +84,7 @@ func (r *Repository) transaction(ctx context.Context, fn func(context.Context) e
 
 	defer session.EndSession(ctx)
 
+	// Передаёт транзакционный контекст обработчику и возвращает его ошибку драйверу.
 	_, err = session.WithTransaction(ctx, func(tx context.Context) (any, error) {
 		return nil, fn(tx)
 	}, options.Transaction().SetReadConcern(readconcern.Snapshot()).SetWriteConcern(

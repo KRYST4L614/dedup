@@ -1,13 +1,17 @@
+// Агрегация характеристик хранилища по объектам и уникальным блокам. Разделяет сокращение
+// содержимого и общий расход контейнеров, коллекций и индексов.
 package mongodb
 
 import (
 	"context"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
 
+// Stats считает объёмы и ссылки через агрегации, получает выделенное MongoDB место и вычисляет
+// показатели экономии с учётом контейнеров.
 func (r *Repository) Stats(ctx context.Context, containerBytes int64) (dedup.Stats, error) {
 	s := dedup.Stats{ContainerBytes: containerBytes}
 	for _, spec := range []struct {

@@ -1,17 +1,20 @@
+// Команды stats и list: показывают расход места и сведения о загруженных файлах. Формируют
+// таблицы для терминала или JSON для обработки скриптами.
 package cli
 
 import (
+	"dedup/internal/dedup"
+	"dedup/internal/storage/fs"
+	"dedup/internal/storage/mongodb"
 	"fmt"
 	"github.com/spf13/cobra"
 	"io"
-	"sabd/internal/dedup"
-	"sabd/internal/storage/fs"
-	"sabd/internal/storage/mongodb"
 	"strings"
 	"text/tabwriter"
 	"time"
 )
 
+// statsCommand создаёт команду статистики и выбирает табличное представление или JSON.
 func (a *app) statsCommand() *cobra.Command {
 	var jsonOutput bool
 
@@ -20,7 +23,9 @@ func (a *app) statsCommand() *cobra.Command {
 		Short: "Show logical size, physical blocks and MongoDB allocation",
 		Args:  cobra.NoArgs,
 
+		// Получает статистику открытого хранилища и выводит её в выбранном формате.
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			// Объединяет размер контейнеров со статистикой MongoDB для вывода отчёта.
 			return a.withStore(cmd.Context(), func(_ *dedup.Service, repo *mongodb.Repository, store *fs.Store) error {
 				size, err := store.Bytes()
 				if err != nil {
@@ -44,6 +49,8 @@ func (a *app) statsCommand() *cobra.Command {
 	return cmd
 }
 
+// printStats выводит таблицу количества блоков, объёмов данных и двух показателей экономии
+// места.
 func printStats(output io.Writer, s dedup.Stats) error {
 	w := tabwriter.NewWriter(output, 0, 4, 2, ' ', 0)
 	rows := [][2]string{
@@ -73,6 +80,7 @@ func printStats(output io.Writer, s dedup.Stats) error {
 	return w.Flush()
 }
 
+// humanBytes форматирует число байтов в двоичных единицах, сохраняя точное значение в скобках.
 func humanBytes(n int64) string {
 	value := float64(n)
 	units := []string{"B", "KiB", "MiB", "GiB", "TiB"}
@@ -89,6 +97,8 @@ func humanBytes(n int64) string {
 	return fmt.Sprintf("%.2f %s (%d B)", value, units[i], n)
 }
 
+// listCommand создаёт команду списка завершённых объектов с ограничением количества и фильтром
+// партии.
 func (a *app) listCommand() *cobra.Command {
 	var batch string
 
@@ -97,11 +107,13 @@ func (a *app) listCommand() *cobra.Command {
 	var jsonOutput bool
 
 	cmd := &cobra.Command{Use: "list", Short: "List complete objects and their restore IDs", Args: cobra.NoArgs,
+		// Проверяет ограничение выборки и запускает получение списка объектов.
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if limit < 1 {
 				return fmt.Errorf("limit must be positive")
 			}
 
+			// Выбирает завершённые объекты и формирует JSON или таблицу.
 			return a.withStore(cmd.Context(), func(_ *dedup.Service, repo *mongodb.Repository, _ *fs.Store) error {
 				objects, err := repo.List(cmd.Context(), batch, limit)
 				if err != nil {
@@ -119,6 +131,7 @@ func (a *app) listCommand() *cobra.Command {
 
 				for _, o := range objects {
 
+					// Заменяет управляющие символы имени, чтобы оно не нарушало таблицу терминала.
 					name := strings.Map(func(r rune) rune {
 						if r < 32 || r == 127 {
 							return '?'

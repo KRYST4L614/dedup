@@ -1,3 +1,5 @@
+// Команда upload: читает локальные файлы и каталоги и сохраняет данные с дедупликацией.
+// Настраивает разбиение, хеширование и кеш, выводит сводку добавленных и повторных данных.
 package cli
 
 import (
@@ -8,30 +10,31 @@ import (
 	"strings"
 	"time"
 
-	"sabd/internal/chunker"
-	"sabd/internal/dedup"
-	"sabd/internal/hash"
-	"sabd/internal/source"
-	"sabd/internal/storage/fs"
-	"sabd/internal/storage/mongodb"
+	"dedup/internal/chunker"
+	"dedup/internal/dedup"
+	"dedup/internal/hash"
+	"dedup/internal/source"
+	"dedup/internal/storage/fs"
+	"dedup/internal/storage/mongodb"
 
 	"github.com/spf13/cobra"
 )
 
+// uploadCommand создаёт команду загрузки и её флаги, связывая чтение источника с сервисом
+// дедупликации.
 func (a *app) uploadCommand() *cobra.Command {
 	var blockSize, bits, workers, cacheEntries int
 
 	var algorithm string
 
-	var hashOnly bool
-
 	var opt source.Options
 
 	cmd := &cobra.Command{
-		Use:   "upload <path-or-url>",
-		Short: "Upload a file, directory or streaming tar.gz archive",
+		Use:   "upload <path>",
+		Short: "Upload a local file, directory or tar.gz archive",
 		Args:  cobra.ExactArgs(1),
 
+		// Проверяет параметры команды и запускает загрузку выбранного источника.
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := chunker.ValidateSize(blockSize); err != nil {
 				return err
@@ -54,13 +57,7 @@ func (a *app) uploadCommand() *cobra.Command {
 				return fmt.Errorf("workers must be 0..256 and cache-entries 0..1000000")
 			}
 
-			if hashOnly {
-				fmt.Fprintln(
-					cmd.ErrOrStderr(),
-					"WARNING: hash-only mode may restore incorrect data; intended for collision benchmarks",
-				)
-			}
-
+			// Обрабатывает источник с открытыми хранилищами и собирает общую сводку загрузки.
 			return a.withStore(cmd.Context(), func(s *dedup.Service, _ *mongodb.Repository, _ *fs.Store) error {
 				s.CacheEntries = cacheEntries
 				batch := dedup.NewID()
@@ -70,6 +67,7 @@ func (a *app) uploadCommand() *cobra.Command {
 
 				var lastID string
 
+				// Загружает очередной файл и добавляет его показатели в сводку партии.
 				err := source.Walk(cmd.Context(), args[0], opt, func(name string, r io.Reader) error {
 					object, err := s.Upload(
 						cmd.Context(),
@@ -79,7 +77,6 @@ func (a *app) uploadCommand() *cobra.Command {
 							Name:      name,
 							BlockSize: blockSize,
 							Hasher:    h,
-							HashOnly:  hashOnly,
 							Workers:   workers,
 						},
 					)
@@ -140,12 +137,6 @@ func (a *app) uploadCommand() *cobra.Command {
 		0,
 		"Fingerprint bits; 0 means full hash (small values force benchmark collisions)",
 	)
-	cmd.Flags().BoolVar(
-		&hashOnly,
-		"unsafe-hash-only",
-		false,
-		"Skip byte comparison when fingerprints match",
-	)
 	cmd.Flags().IntVar(
 		&workers,
 		"workers",
@@ -162,9 +153,15 @@ func (a *app) uploadCommand() *cobra.Command {
 	return cmd
 }
 
+// validateSourceDirectory проверяет доступность локального источника и не допускает обход
+// каталога, содержащего само хранилище, чтобы не загружать его блоки.
 func validateSourceDirectory(target, dataDir string) error {
 	info, err := os.Stat(target)
-	if err != nil || !info.IsDir() {
+	if err != nil {
+		return err
+	}
+
+	if !info.IsDir() {
 		return nil
 	}
 
@@ -187,6 +184,7 @@ func validateSourceDirectory(target, dataDir string) error {
 	return nil
 }
 
+// sourceFlags добавляет флаги распаковки и ограничений выборки, заполняющие настройки источника.
 func sourceFlags(cmd *cobra.Command, opt *source.Options) {
 	cmd.Flags().StringVar(&opt.Archive, "archive", "auto", "auto, none or tar.gz")
 	cmd.Flags().IntVar(

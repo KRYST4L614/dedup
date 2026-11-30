@@ -1,3 +1,5 @@
+// Базовый прогон без дедупликации для сравнения с блочным хранилищем. Измеряет запись обычных
+// файлов и чтение с проверкой SHA-256, затем удаляет временные данные.
 package bench
 
 import (
@@ -10,9 +12,11 @@ import (
 	"path/filepath"
 	"time"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 )
 
+// runBaseline измеряет обычную запись с синхронизацией и последующее чтение файлов, проверяя
+// контрольные суммы для сравнения с дедупликацией.
 func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (result Result, err error) {
 	id := dedup.NewID()
 	dir := filepath.Join(root, id)
@@ -20,6 +24,7 @@ func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (resu
 		return result, err
 	}
 
+	// Удаляет обычные файлы базового прогона после измерений или при ошибке.
 	defer func() {
 		if e := removeRun(root, dir); err == nil {
 			err = e
@@ -32,6 +37,7 @@ func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (resu
 	var files []fileInfo
 
 	start := time.Now()
+	// Записывает очередной исходный файл и сохраняет его контрольную сумму для проверки чтения.
 	err = walkSources(ctx, cfg, func(_ string, reader io.Reader) error {
 		filename := filepath.Join(dir, fmt.Sprintf("%08d.bin", len(files)))
 		f, err := os.OpenFile(filename, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)

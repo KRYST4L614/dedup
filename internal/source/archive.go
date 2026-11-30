@@ -1,3 +1,5 @@
+// Потоковая распаковка gzip/tar и применение лимитов выборки файлов. Пропускает служебные записи
+// архива и проверяет имена перед передачей содержимого обработчику.
 package source
 
 import (
@@ -29,6 +31,7 @@ type walker struct {
 	bytes int64
 }
 
+// entry проверяет отмену и лимиты, передаёт очередной файл обработчику и учитывает его объём.
 func (w *walker) entry(name string, size int64, r io.Reader) error {
 	if err := w.ctx.Err(); err != nil {
 		return err
@@ -54,6 +57,7 @@ func (w *walker) entry(name string, size int64, r io.Reader) error {
 	return nil
 }
 
+// stream выбирает обычное чтение или распаковку tar.gz; при полном чтении проверяет хвост gzip.
 func (w *walker) stream(name string, size int64, r io.Reader) error {
 	mode := w.opt.Archive
 	if mode == "auto" {
@@ -107,6 +111,7 @@ type contextReader struct {
 	reader io.Reader
 }
 
+// Read проверяет отмену контекста перед очередным чтением, чтобы остановить обработку потока.
 func (r *contextReader) Read(p []byte) (int, error) {
 	if err := r.ctx.Err(); err != nil {
 		return 0, err

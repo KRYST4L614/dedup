@@ -1,3 +1,5 @@
+// Модель результата прогона и его представление в терминале. Печатает таблицы
+// производительности, ошибок восстановления и расхода места.
 package bench
 
 import (
@@ -5,7 +7,7 @@ import (
 	"io"
 	"text/tabwriter"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 )
 
 type Result struct {
@@ -14,7 +16,6 @@ type Result struct {
 	Repeat       int
 	Hash         string
 	HashBits     int
-	HashOnly     bool
 	BlockSize    int
 	Files        int64
 	LogicalBytes int64
@@ -26,6 +27,8 @@ type Result struct {
 	CacheEntries int
 }
 
+// PrintResults выводит результаты прогонов в две таблицы: скорость обработки и использование
+// хранилища.
 func PrintResults(output io.Writer, results []Result) error {
 	if len(results) == 0 {
 		return nil
@@ -116,19 +119,17 @@ func PrintResults(output io.Writer, results []Result) error {
 	return w.Flush()
 }
 
+// labels подготавливает подписи режима, хеша и размера блока для строк отчёта.
 func (r Result) labels() (mode, hash, block string) {
 	if r.Mode == "baseline" {
 		return "baseline", "-", "-"
 	}
 
 	mode = "dedup"
-	if r.HashOnly {
-		mode = "hash-only"
-	}
-
 	return mode, fmt.Sprintf("%s:%d", r.Hash, r.HashBits), fmt.Sprint(r.BlockSize)
 }
 
+// rate переводит объём и длительность операции в МиБ/с, возвращая ноль при нулевом времени.
 func rate(size int64, seconds float64) float64 {
 	if seconds <= 0 {
 		return 0

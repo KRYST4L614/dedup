@@ -1,15 +1,19 @@
+// Команда restore: восстанавливает один загруженный файл по ID. Сохраняет результат только после
+// проверки его целостности.
 package cli
 
 import (
 	"os"
 
-	"sabd/internal/dedup"
-	"sabd/internal/storage/fs"
-	"sabd/internal/storage/mongodb"
+	"dedup/internal/dedup"
+	"dedup/internal/storage/fs"
+	"dedup/internal/storage/mongodb"
 
 	"github.com/spf13/cobra"
 )
 
+// restoreCommand создаёт команду восстановления, требует путь назначения и удаляет непроверенный
+// выходной файл при ошибке.
 func (a *app) restoreCommand() *cobra.Command {
 	var output string
 
@@ -18,7 +22,9 @@ func (a *app) restoreCommand() *cobra.Command {
 		Short: "Restore one file and verify its full SHA-256",
 		Args:  cobra.ExactArgs(1),
 
+		// Открывает хранилище для восстановления объекта, указанного в аргументах.
 		RunE: func(cmd *cobra.Command, args []string) error {
+			// Создаёт выходной файл, восстанавливает содержимое и подтверждает успешную проверку.
 			return a.withStore(cmd.Context(), func(s *dedup.Service, _ *mongodb.Repository, _ *fs.Store) error {
 				f, err := createOutput(output)
 				if err != nil {
@@ -26,6 +32,7 @@ func (a *app) restoreCommand() *cobra.Command {
 				}
 
 				ok := false
+				// Закрывает выходной файл и удаляет его, если восстановление не было подтверждено.
 				defer func() {
 					_ = f.Close()
 					if !ok {

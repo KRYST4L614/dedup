@@ -15,7 +15,6 @@
     "sha512"
   ],
   "hash_bits": 0,
-  "unsafe_hash_only": false,
   "workers": 0,
   "cache_entries": 8192,
   "repeats": 3,
