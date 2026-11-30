@@ -4,6 +4,8 @@
     "cache/linux-6.6.2.tar.gz"
   ],
   "block_sizes": [
+    4,
+    64,
     1024,
     4096,
     16384,

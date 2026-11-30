@@ -1,5 +1,4 @@
-// Исполнитель bench: читает матрицу параметров и запускает повторные измерения. Изолирует
-// прогоны, выводит результаты в CLI и очищает временные контейнеры и базы.
+// Настройка и запуск сравнительных измерений: перебирает параметры и очищает временные хранилища.
 package bench
 
 import (
@@ -35,7 +34,7 @@ type Config struct {
 	CacheEntries *int     `json:"cache_entries"`
 }
 
-// Load читает JSON-конфигурацию, проверяет параметры обработки и наличие локальных источников.
+// Load читает JSON-конфиг и проверяет параметры и наличие источников перед запуском измерений.
 func Load(filename string) (Config, error) {
 	var cfg Config
 
@@ -103,8 +102,7 @@ func Load(filename string) (Config, error) {
 	return cfg, nil
 }
 
-// Run выполняет baseline и все сочетания настроек, печатает собранные результаты и удаляет
-// временный каталог.
+// Run сравнивает обычное хранение с вариантами дедупликации и выводит результаты прогонов.
 func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writer) (err error) {
 	if err := app.Validate(); err != nil {
 		return err
@@ -119,7 +117,6 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 		return err
 	}
 
-	// Удаляет общий временный каталог bench после завершения или ошибки.
 	defer func() {
 		if cleanupErr := removeRun(os.TempDir(), root); err == nil {
 			err = cleanupErr
@@ -128,7 +125,6 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 
 	var results []Result
 
-	// Печатает уже собранные результаты даже при прерывании последующего прогона.
 	defer func() {
 		if printErr := PrintResults(output, results); err == nil {
 			err = printErr
@@ -185,8 +181,7 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 	return nil
 }
 
-// walkSources последовательно передаёт выбранные файлы всех источников обработчику с лимитами
-// конфигурации.
+// walkSources обходит источники по очереди, применяя лимиты отдельно к каждому источнику.
 func walkSources(ctx context.Context, cfg Config, visit source.Visitor) error {
 	for _, target := range cfg.Sources {
 		if err := source.Walk(
@@ -206,8 +201,7 @@ func walkSources(ctx context.Context, cfg Config, visit source.Visitor) error {
 	return nil
 }
 
-// runDedup измеряет загрузку и восстановление в отдельном хранилище, учитывает ошибки
-// целостности и собирает статистику до удаления временной базы.
+// runDedup измеряет загрузку, восстановление и расход места в отдельном хранилище, затем удаляет его.
 func runDedup(
 	ctx context.Context,
 	app config.Config,
@@ -252,7 +246,6 @@ func runDedup(
 		return result, err
 	}
 
-	// Удаляет базу и контейнеры отдельного прогона, затем закрывает подключение.
 	defer func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
@@ -277,7 +270,7 @@ func runDedup(
 	var ids []string
 
 	start := time.Now()
-	// Загружает очередной файл и учитывает его ID и размер для измерения восстановления.
+
 	err = walkSources(ctx, cfg, func(name string, reader io.Reader) error {
 		object, err := service.Upload(
 			ctx,
@@ -333,8 +326,7 @@ func runDedup(
 	return result, err
 }
 
-// removeRun удаляет каталог прогона после проверки, что его абсолютный путь находится внутри
-// заданного корня.
+// removeRun удаляет временный каталог прогона, проверяя, что он вложен в разрешённый корень.
 func removeRun(root, dir string) error {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {

@@ -1,5 +1,4 @@
-// Хранение исходных файлов и упорядоченных страниц ссылок на блоки. Публикует завершённые
-// объекты и транзакционно откатывает ссылки прерванных загрузок.
+// Хранение объектов и страниц ссылок в MongoDB: завершение загрузок, откат и выборка для восстановления.
 package mongodb
 
 import (
@@ -14,13 +13,13 @@ import (
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
-// CreateObject создаёт запись исходного файла перед загрузкой его блоков.
+// CreateObject сохраняет метаданные нового объекта для учёта его загрузки.
 func (r *Repository) CreateObject(ctx context.Context, object dedup.Object) error {
 	_, err := r.db.Collection("objects").InsertOne(ctx, objectDoc(object))
 	return err
 }
 
-// CompleteObject публикует завершённый объект, сохраняя прежний тип неизменяемого поля _id.
+// CompleteObject обновляет итоговые метаданные только ожидающего завершения объекта.
 func (r *Repository) CompleteObject(ctx context.Context, object dedup.Object) error {
 	filter := hexFilter("_id", object.ID)
 	filter["state"] = "pending"
@@ -44,7 +43,7 @@ func (r *Repository) CompleteObject(ctx context.Context, object dedup.Object) er
 	return err
 }
 
-// Object находит исходный файл по ID для восстановления или проверки его состояния.
+// Object получает метаданные файла по ID для восстановления или проверки состояния.
 func (r *Repository) Object(ctx context.Context, id string) (dedup.Object, error) {
 	var object objectDocument
 
@@ -52,7 +51,7 @@ func (r *Repository) Object(ctx context.Context, id string) (dedup.Object, error
 	return object.model(), err
 }
 
-// Pending получает незавершённые объекты для восстановления согласованности после сбоя.
+// Pending возвращает незавершённые загрузки для отката после сбоя.
 func (r *Repository) Pending(ctx context.Context) ([]dedup.Object, error) {
 	cursor, err := r.db.Collection("objects").Find(ctx, bson.M{"state": "pending"})
 	if err != nil {
@@ -72,9 +71,9 @@ func (r *Repository) Pending(ctx context.Context) ([]dedup.Object, error) {
 	return objects, err
 }
 
-// AddPage сохраняет страницу ссылок и увеличивает счётчики её блоков в одной транзакции.
+// AddPage транзакционно сохраняет страницу и увеличивает счётчики ссылок её блоков.
 func (r *Repository) AddPage(ctx context.Context, page dedup.Page) error {
-	// Записывает страницу и её счётчики так, чтобы изменения подтвердились вместе.
+
 	return r.transaction(ctx, func(tx context.Context) error {
 		if _, err := r.db.Collection("pages").InsertOne(tx, pageDoc(page)); err != nil {
 			return err
@@ -84,7 +83,7 @@ func (r *Repository) AddPage(ctx context.Context, page dedup.Page) error {
 	})
 }
 
-// Pages передаёт страницы обработчику по порядку номеров и обнаруживает пропуски.
+// Pages передаёт страницы обработчику по порядку и проверяет отсутствие пропусков для восстановления файла.
 func (r *Repository) Pages(ctx context.Context, id string, visit func(dedup.Page) error) error {
 	cursor, err := r.db.Collection("pages").Find(
 		ctx,
@@ -120,8 +119,7 @@ func (r *Repository) Pages(ctx context.Context, id string, visit func(dedup.Page
 	return cursor.Err()
 }
 
-// Abort удаляет страницы pending-объекта вместе с уменьшением счётчиков и помечает его failed.
-// Повторный запуск продолжает откат оставшихся страниц.
+// Abort удаляет страницы незавершённого объекта, уменьшает ссылки блоков и помечает загрузку как неудачную.
 func (r *Repository) Abort(ctx context.Context, id string) error {
 	object, err := r.Object(ctx, id)
 	if err != nil {
@@ -133,7 +131,7 @@ func (r *Repository) Abort(ctx context.Context, id string) error {
 	}
 
 	for {
-		// Откатывает одну страницу и её ссылки атомарно для безопасного повторения очистки.
+
 		err := r.transaction(ctx, func(tx context.Context) error {
 			var document pageDocument
 
@@ -170,7 +168,7 @@ func (r *Repository) Abort(ctx context.Context, id string) error {
 	return err
 }
 
-// List возвращает последние завершённые объекты с ограничением количества и фильтром партии.
+// List возвращает последние завершённые загрузки с ограничением числа записей и необязательным фильтром партии.
 func (r *Repository) List(ctx context.Context, batch string, limit int64) ([]dedup.Object, error) {
 	filter := bson.M{"state": "complete"}
 	if batch != "" {

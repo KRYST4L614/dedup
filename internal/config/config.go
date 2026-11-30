@@ -1,5 +1,4 @@
-// Настройки подключения к MongoDB и каталога блоков. Задаёт значения по умолчанию
-// и проверяет параметры перед открытием хранилища.
+// Общие настройки MongoDB и каталога блоков: значения по умолчанию и проверка параметров.
 package config
 
 import (
@@ -13,7 +12,7 @@ type Config struct {
 	DataDir  string
 }
 
-// Default возвращает заданные в коде настройки по умолчанию для последующего уточнения флагами CLI.
+// Default возвращает начальные настройки подключения и хранения для CLI.
 func Default() Config {
 	return Config{
 		MongoURI: "mongodb://localhost:27017/?replicaSet=rs0&directConnection=true",
@@ -22,7 +21,7 @@ func Default() Config {
 	}
 }
 
-// Validate проверяет обязательные настройки и приводит путь хранилища к абсолютному виду.
+// Validate проверяет обязательные настройки и приводит путь хранения к абсолютному виду.
 func (c *Config) Validate() error {
 	if c.MongoURI == "" || c.Database == "" || c.DataDir == "" {
 		return fmt.Errorf("mongo URI, database and data directory must be nonempty")

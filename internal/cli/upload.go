@@ -1,5 +1,4 @@
-// Команда upload: читает локальные файлы и каталоги и сохраняет данные с дедупликацией.
-// Настраивает разбиение, хеширование и кеш, выводит сводку добавленных и повторных данных.
+// Команда загрузки файлов, каталогов и архивов: проверяет источник и выводит итоги дедупликации.
 package cli
 
 import (
@@ -20,8 +19,7 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// uploadCommand создаёт команду загрузки и её флаги, связывая чтение источника с сервисом
-// дедупликации.
+// uploadCommand создаёт команду загрузки с настройками блоков, хеширования и выборки файлов.
 func (a *app) uploadCommand() *cobra.Command {
 	var blockSize, bits, workers, cacheEntries int
 
@@ -34,7 +32,6 @@ func (a *app) uploadCommand() *cobra.Command {
 		Short: "Upload a local file, directory or tar.gz archive",
 		Args:  cobra.ExactArgs(1),
 
-		// Проверяет параметры команды и запускает загрузку выбранного источника.
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if err := chunker.ValidateSize(blockSize); err != nil {
 				return err
@@ -57,7 +54,6 @@ func (a *app) uploadCommand() *cobra.Command {
 				return fmt.Errorf("workers must be 0..256 and cache-entries 0..1000000")
 			}
 
-			// Обрабатывает источник с открытыми хранилищами и собирает общую сводку загрузки.
 			return a.withStore(cmd.Context(), func(s *dedup.Service, _ *mongodb.Repository, _ *fs.Store) error {
 				s.CacheEntries = cacheEntries
 				batch := dedup.NewID()
@@ -67,7 +63,6 @@ func (a *app) uploadCommand() *cobra.Command {
 
 				var lastID string
 
-				// Загружает очередной файл и добавляет его показатели в сводку партии.
 				err := source.Walk(cmd.Context(), args[0], opt, func(name string, r io.Reader) error {
 					object, err := s.Upload(
 						cmd.Context(),
@@ -153,8 +148,7 @@ func (a *app) uploadCommand() *cobra.Command {
 	return cmd
 }
 
-// validateSourceDirectory проверяет доступность локального источника и не допускает обход
-// каталога, содержащего само хранилище, чтобы не загружать его блоки.
+// validateSourceDirectory проверяет наличие источника и запрещает загрузку каталога, содержащего хранилище блоков.
 func validateSourceDirectory(target, dataDir string) error {
 	info, err := os.Stat(target)
 	if err != nil {
@@ -184,7 +178,7 @@ func validateSourceDirectory(target, dataDir string) error {
 	return nil
 }
 
-// sourceFlags добавляет флаги распаковки и ограничений выборки, заполняющие настройки источника.
+// sourceFlags добавляет флаги распаковки и лимитов, заполняющие параметры выборки файлов.
 func sourceFlags(cmd *cobra.Command, opt *source.Options) {
 	cmd.Flags().StringVar(&opt.Archive, "archive", "auto", "auto, none or tar.gz")
 	cmd.Flags().IntVar(

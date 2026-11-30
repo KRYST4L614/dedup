@@ -1,4 +1,4 @@
-// Сборка CLI: регистрирует команды и общие флаги, открывает хранилища. Содержит общие операции
+// Сборка CLI: регистрирует команды и открывает хранилища. Содержит общие операции
 // вывода JSON и безопасного создания выходных файлов.
 package cli
 
@@ -25,31 +25,14 @@ func NewRoot() *cobra.Command {
 	a := &app{config: config.Default()}
 	root := &cobra.Command{
 		Use:           "dedup",
-		Short:         "Block-level deduplication research prototype",
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		CompletionOptions: cobra.CompletionOptions{
 			DisableDefaultCmd: true,
 		},
 	}
-	root.PersistentFlags().StringVar(
-		&a.config.MongoURI,
-		"mongo-uri",
-		a.config.MongoURI,
-		"MongoDB replica-set URI",
-	)
-	root.PersistentFlags().StringVar(
-		&a.config.Database,
-		"database",
-		a.config.Database,
-		"MongoDB database",
-	)
-	root.PersistentFlags().StringVar(
-		&a.config.DataDir,
-		"data-dir",
-		a.config.DataDir,
-		"Block storage directory",
-	)
+	// Пустая скрытая команда отключает автоматическое добавление help в Cobra.
+	root.SetHelpCommand(&cobra.Command{Hidden: true})
 	root.AddCommand(
 		a.uploadCommand(),
 		a.restoreCommand(),

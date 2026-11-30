@@ -1,4 +1,4 @@
-// Точка входа приложения: запускает CLI и обрабатывает завершение по Ctrl+C.
+// Точка входа CLI: запускает команду и обрабатывает прерывание и ошибки.
 package main
 
 import (
@@ -10,7 +10,7 @@ import (
 	"dedup/internal/cli"
 )
 
-// main запускает корневую команду с отменяемым контекстом и сообщает об ошибке выполнения.
+// main запускает CLI с отменой по Ctrl+C и завершает процесс с кодом ошибки при сбое.
 func main() {
 	ctx, cancel := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer cancel()
