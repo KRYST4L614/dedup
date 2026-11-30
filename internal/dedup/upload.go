@@ -10,7 +10,7 @@ import (
 	"io"
 	"time"
 
-	"sabd/internal/chunker"
+	"dedup/internal/chunker"
 )
 
 func NewID() string {
@@ -34,7 +34,7 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 
 	object = Object{ID: NewID(), BatchID: opt.BatchID, Name: opt.Name,
 		State: "pending", BlockSize: opt.BlockSize, Algorithm: opt.Hasher.Key(),
-		HashOnly: opt.HashOnly, CreatedAt: time.Now().UTC()}
+		CreatedAt: time.Now().UTC()}
 	if err = s.Repo.CreateObject(ctx, object); err != nil {
 		return object, err
 	}
@@ -101,12 +101,6 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 			for _, candidate := range byHash[hashes[i]] {
 				if candidate.Size != len(block) {
 					continue
-				}
-
-				if opt.HashOnly {
-					copy := candidate
-					match = &copy
-					break
 				}
 
 				stored, readErr := s.read(candidate)

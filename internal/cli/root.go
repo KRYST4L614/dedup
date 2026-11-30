@@ -8,10 +8,10 @@ import (
 	"path/filepath"
 	"time"
 
-	"sabd/internal/config"
-	"sabd/internal/dedup"
-	"sabd/internal/storage/fs"
-	"sabd/internal/storage/mongodb"
+	"dedup/internal/config"
+	"dedup/internal/dedup"
+	"dedup/internal/storage/fs"
+	"dedup/internal/storage/mongodb"
 
 	"github.com/spf13/cobra"
 )
@@ -21,35 +21,37 @@ type app struct{ config config.Config }
 func NewRoot() *cobra.Command {
 	a := &app{config: config.Default()}
 	root := &cobra.Command{
-		Use:           "sabd",
+		Use:           "dedup",
 		Short:         "Block-level deduplication research prototype",
 		SilenceUsage:  true,
 		SilenceErrors: true,
+		CompletionOptions: cobra.CompletionOptions{
+			DisableDefaultCmd: true,
+		},
 	}
 	root.PersistentFlags().StringVar(
 		&a.config.MongoURI,
 		"mongo-uri",
 		a.config.MongoURI,
-		"MongoDB replica-set URI (or SABD_MONGO_URI)",
+		"MongoDB replica-set URI",
 	)
 	root.PersistentFlags().StringVar(
 		&a.config.Database,
 		"database",
 		a.config.Database,
-		"MongoDB database (or SABD_DATABASE)",
+		"MongoDB database",
 	)
 	root.PersistentFlags().StringVar(
 		&a.config.DataDir,
 		"data-dir",
 		a.config.DataDir,
-		"Block storage directory (or SABD_DATA_DIR)",
+		"Block storage directory",
 	)
 	root.AddCommand(
 		a.uploadCommand(),
 		a.restoreCommand(),
 		a.statsCommand(),
 		a.listCommand(),
-		a.fetchCommand(),
 		a.benchCommand(),
 	)
 	return root

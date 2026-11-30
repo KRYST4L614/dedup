@@ -4,25 +4,36 @@ import (
 	"context"
 	"io"
 
-	"sabd/internal/hash"
+	"dedup/internal/hash"
 )
 
 type Repository interface {
 	CreateObject(context.Context, Object) error
+
 	CompleteObject(context.Context, Object) error
+
 	Object(context.Context, string) (Object, error)
+
 	Pending(context.Context) ([]Object, error)
+
 	Abort(context.Context, string) error
+
 	Candidates(context.Context, string, []string) ([]Chunk, error)
+
 	AddChunks(context.Context, []Chunk) error
+
 	AddPage(context.Context, Page) error
+
 	Pages(context.Context, string, func(Page) error) error
+
 	Chunks(context.Context, []string) ([]Chunk, error)
 }
 
 type BlockStore interface {
 	Append([]byte) (file string, offset int64, err error)
+
 	Read(Chunk) ([]byte, error)
+
 	Sync() error
 }
 
@@ -42,7 +53,6 @@ type UploadOptions struct {
 	Name      string
 	BlockSize int
 	Hasher    hash.Hasher
-	HashOnly  bool
 	Workers   int
 }
 

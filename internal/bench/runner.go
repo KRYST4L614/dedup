@@ -11,13 +11,13 @@ import (
 	"strings"
 	"time"
 
-	"sabd/internal/chunker"
-	"sabd/internal/config"
-	"sabd/internal/dedup"
-	"sabd/internal/hash"
-	"sabd/internal/source"
-	"sabd/internal/storage/fs"
-	"sabd/internal/storage/mongodb"
+	"dedup/internal/chunker"
+	"dedup/internal/config"
+	"dedup/internal/dedup"
+	"dedup/internal/hash"
+	"dedup/internal/source"
+	"dedup/internal/storage/fs"
+	"dedup/internal/storage/mongodb"
 )
 
 type Config struct {
@@ -25,7 +25,6 @@ type Config struct {
 	BlockSizes   []int    `json:"block_sizes"`
 	Hashes       []string `json:"hashes"`
 	HashBits     int      `json:"hash_bits"`
-	HashOnly     bool     `json:"unsafe_hash_only"`
 	Repeats      int      `json:"repeats"`
 	MaxFiles     int      `json:"max_files"`
 	MaxBytes     int64    `json:"max_bytes"`
@@ -93,10 +92,6 @@ func Load(filename string) (Config, error) {
 	}
 
 	for _, target := range cfg.Sources {
-		if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
-			return cfg, fmt.Errorf("bench requires local sources for reproducibility; use fetch first")
-		}
-
 		if _, err := os.Stat(target); err != nil {
 			return cfg, err
 		}
@@ -114,7 +109,7 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 		return fmt.Errorf("base database name must be at most 32 bytes for bench suffixes")
 	}
 
-	root, err := os.MkdirTemp("", "sabd-bench-")
+	root, err := os.MkdirTemp("", "dedup-bench-")
 	if err != nil {
 		return err
 	}
@@ -224,7 +219,6 @@ func runDedup(
 		RunID:        id,
 		Repeat:       repeat,
 		Hash:         algorithm,
-		HashOnly:     cfg.HashOnly,
 		BlockSize:    blockSize,
 		Workers:      cfg.Workers,
 		CacheEntries: cacheEntries,
@@ -271,6 +265,7 @@ func runDedup(
 	var ids []string
 
 	start := time.Now()
+
 	err = walkSources(ctx, cfg, func(name string, reader io.Reader) error {
 		object, err := service.Upload(
 			ctx,
@@ -280,7 +275,6 @@ func runDedup(
 				Name:      name,
 				Hasher:    h,
 				BlockSize: blockSize,
-				HashOnly:  cfg.HashOnly,
 				Workers:   cfg.Workers,
 			},
 		)

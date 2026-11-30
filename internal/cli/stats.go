@@ -1,12 +1,12 @@
 package cli
 
 import (
+	"dedup/internal/dedup"
+	"dedup/internal/storage/fs"
+	"dedup/internal/storage/mongodb"
 	"fmt"
 	"github.com/spf13/cobra"
 	"io"
-	"sabd/internal/dedup"
-	"sabd/internal/storage/fs"
-	"sabd/internal/storage/mongodb"
 	"strings"
 	"text/tabwriter"
 	"time"
@@ -21,6 +21,7 @@ func (a *app) statsCommand() *cobra.Command {
 		Args:  cobra.NoArgs,
 
 		RunE: func(cmd *cobra.Command, _ []string) error {
+
 			return a.withStore(cmd.Context(), func(_ *dedup.Service, repo *mongodb.Repository, store *fs.Store) error {
 				size, err := store.Bytes()
 				if err != nil {
@@ -97,6 +98,7 @@ func (a *app) listCommand() *cobra.Command {
 	var jsonOutput bool
 
 	cmd := &cobra.Command{Use: "list", Short: "List complete objects and their restore IDs", Args: cobra.NoArgs,
+
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if limit < 1 {
 				return fmt.Errorf("limit must be positive")

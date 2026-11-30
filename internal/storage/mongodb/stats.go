@@ -3,7 +3,7 @@ package mongodb
 import (
 	"context"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )

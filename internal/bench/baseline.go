@@ -10,7 +10,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 )
 
 func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (result Result, err error) {
@@ -32,6 +32,7 @@ func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (resu
 	var files []fileInfo
 
 	start := time.Now()
+
 	err = walkSources(ctx, cfg, func(_ string, reader io.Reader) error {
 		filename := filepath.Join(dir, fmt.Sprintf("%08d.bin", len(files)))
 		f, err := os.OpenFile(filename, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
