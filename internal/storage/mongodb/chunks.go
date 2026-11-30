@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"

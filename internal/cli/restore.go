@@ -3,9 +3,9 @@ package cli
 import (
 	"os"
 
-	"sabd/internal/dedup"
-	"sabd/internal/storage/fs"
-	"sabd/internal/storage/mongodb"
+	"dedup/internal/dedup"
+	"dedup/internal/storage/fs"
+	"dedup/internal/storage/mongodb"
 
 	"github.com/spf13/cobra"
 )
@@ -19,6 +19,7 @@ func (a *app) restoreCommand() *cobra.Command {
 		Args:  cobra.ExactArgs(1),
 
 		RunE: func(cmd *cobra.Command, args []string) error {
+
 			return a.withStore(cmd.Context(), func(s *dedup.Service, _ *mongodb.Repository, _ *fs.Store) error {
 				f, err := createOutput(output)
 				if err != nil {
@@ -26,6 +27,7 @@ func (a *app) restoreCommand() *cobra.Command {
 				}
 
 				ok := false
+
 				defer func() {
 					_ = f.Close()
 					if !ok {

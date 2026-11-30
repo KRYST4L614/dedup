@@ -21,7 +21,6 @@ type Object struct {
 	Blocks       int64     `bson:"blocks" json:"blocks"`
 	BlockSize    int       `bson:"block_size" json:"block_size"`
 	Algorithm    string    `bson:"algorithm" json:"algorithm"`
-	HashOnly     bool      `bson:"hash_only" json:"hash_only"`
 	SHA256       string    `bson:"sha256" json:"sha256"`
 	CreatedAt    time.Time `bson:"created_at" json:"created_at"`
 	NewChunks    int64     `bson:"new_chunks,omitempty" json:"new_chunks"`

@@ -11,11 +11,11 @@ func Lock(dir string) (func(), error) {
 		return nil, err
 	}
 
-	path := filepath.Join(dir, ".sabd.lock")
+	path := filepath.Join(dir, ".dedup.lock")
 	f, err := os.OpenFile(path, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
 		return nil, fmt.Errorf(
-			"lock %s: %w; after a crash, confirm no sabd process is running before removing this file",
+			"lock %s: %w; after a crash, confirm no dedup process is running before removing this file",
 			path,
 			err,
 		)

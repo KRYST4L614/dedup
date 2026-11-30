@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"fmt"
-
-	"sabd/internal/bench"
+	"dedup/internal/bench"
 
 	"github.com/spf13/cobra"
 )
@@ -20,10 +18,6 @@ func (a *app) benchCommand() *cobra.Command {
 			cfg, err := bench.Load(filename)
 			if err != nil {
 				return err
-			}
-
-			if cfg.HashOnly {
-				fmt.Fprintln(cmd.ErrOrStderr(), "WARNING: unsafe hash-only collision benchmark")
 			}
 
 			return bench.Run(cmd.Context(), a.config, cfg, cmd.OutOrStdout(), cmd.ErrOrStderr())

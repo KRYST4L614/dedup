@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
 )
@@ -104,7 +104,6 @@ type objectDocument struct {
 	Blocks       int64     `bson:"blocks"`
 	BlockSize    int       `bson:"block_size"`
 	Algorithm    string    `bson:"algorithm"`
-	HashOnly     bool      `bson:"hash_only"`
 	SHA256       binaryHex `bson:"sha256"`
 	CreatedAt    time.Time `bson:"created_at"`
 	NewChunks    int64     `bson:"new_chunks,omitempty"`
@@ -123,7 +122,6 @@ func objectDoc(o dedup.Object) objectDocument {
 		o.Blocks,
 		o.BlockSize,
 		o.Algorithm,
-		o.HashOnly,
 		binaryHex(o.SHA256),
 		o.CreatedAt,
 		o.NewChunks,
@@ -143,7 +141,6 @@ func (o objectDocument) model() dedup.Object {
 		Blocks:       o.Blocks,
 		BlockSize:    o.BlockSize,
 		Algorithm:    o.Algorithm,
-		HashOnly:     o.HashOnly,
 		SHA256:       string(o.SHA256),
 		CreatedAt:    o.CreatedAt,
 		NewChunks:    o.NewChunks,

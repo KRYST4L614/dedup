@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 )
 
 const containerLimit = 256 * 1024 * 1024

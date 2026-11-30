@@ -5,11 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/url"
 	"os"
-	"path"
 	"path/filepath"
-	"strings"
 )
 
 func Walk(ctx context.Context, target string, opt Options, visit Visitor) error {
@@ -35,18 +32,6 @@ func Walk(ctx context.Context, target string, opt Options, visit Visitor) error 
 }
 
 func (w *walker) walk(target string) error {
-	if strings.HasPrefix(target, "http://") || strings.HasPrefix(target, "https://") {
-		r, err := OpenHTTP(w.ctx, target)
-		if err != nil {
-			return err
-		}
-
-		defer r.Close()
-
-		u, _ := url.Parse(target)
-		return w.stream(path.Base(u.Path), -1, r)
-	}
-
 	info, err := os.Stat(target)
 	if err != nil {
 		return err

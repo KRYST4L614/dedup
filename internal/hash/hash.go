@@ -73,6 +73,7 @@ func (h Hasher) SumBatch(ctx context.Context, blocks [][]byte, workers int) ([]s
 
 	for worker := 0; worker < workers; worker++ {
 		wg.Add(1)
+
 		go func(worker int) { defer wg.Done(); run(worker) }(worker)
 	}
 

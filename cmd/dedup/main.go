@@ -6,7 +6,7 @@ import (
 	"os"
 	"os/signal"
 
-	"sabd/internal/cli"
+	"dedup/internal/cli"
 )
 
 func main() {

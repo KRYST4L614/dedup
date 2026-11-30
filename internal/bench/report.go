@@ -5,7 +5,7 @@ import (
 	"io"
 	"text/tabwriter"
 
-	"sabd/internal/dedup"
+	"dedup/internal/dedup"
 )
 
 type Result struct {
@@ -14,7 +14,6 @@ type Result struct {
 	Repeat       int
 	Hash         string
 	HashBits     int
-	HashOnly     bool
 	BlockSize    int
 	Files        int64
 	LogicalBytes int64
@@ -122,10 +121,6 @@ func (r Result) labels() (mode, hash, block string) {
 	}
 
 	mode = "dedup"
-	if r.HashOnly {
-		mode = "hash-only"
-	}
-
 	return mode, fmt.Sprintf("%s:%d", r.Hash, r.HashBits), fmt.Sprint(r.BlockSize)
 }
 
