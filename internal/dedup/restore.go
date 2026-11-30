@@ -17,10 +17,6 @@ func (s *Service) Restore(ctx context.Context, id string, w io.Writer) (Object, 
 		return object, err
 	}
 
-	if object.State != "complete" {
-		return object, fmt.Errorf("object %s is %s", id, object.State)
-	}
-
 	checksum := sha256.New()
 	writer := io.MultiWriter(w, checksum)
 

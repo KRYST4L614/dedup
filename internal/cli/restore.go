@@ -11,6 +11,7 @@ import (
 )
 
 func (a *app) restoreCommand() *cobra.Command {
+
 	var output string
 
 	cmd := &cobra.Command{

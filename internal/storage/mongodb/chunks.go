@@ -13,12 +13,12 @@ import (
 func (r *Repository) Candidates(ctx context.Context, algorithm string, hashes []string) ([]dedup.Chunk, error) {
 	return r.findChunks(
 		ctx,
-		bson.M{"algorithm": algorithm, "hash": bson.M{"$in": hexVariants(hashes...)}},
+		bson.M{"algorithm": algorithm, "hash": bson.M{"$in": binaryValues(hashes)}},
 	)
 }
 
 func (r *Repository) Chunks(ctx context.Context, ids []string) ([]dedup.Chunk, error) {
-	return r.findChunks(ctx, bson.M{"_id": bson.M{"$in": hexVariants(ids...)}})
+	return r.findChunks(ctx, bson.M{"_id": bson.M{"$in": binaryValues(ids)}})
 }
 
 func (r *Repository) findChunks(ctx context.Context, filter bson.M) ([]dedup.Chunk, error) {
@@ -54,10 +54,10 @@ func (r *Repository) AddChunks(ctx context.Context, chunks []dedup.Chunk) error 
 	return err
 }
 
-func (r *Repository) changeRefs(ctx context.Context, ids []string, direction int64) error {
+func (r *Repository) addRefs(ctx context.Context, ids []string) error {
 	counts := make(map[string]int64)
 	for _, id := range ids {
-		counts[id] += direction
+		counts[id]++
 	}
 
 	writes := make([]mongo.WriteModel, 0, len(counts))

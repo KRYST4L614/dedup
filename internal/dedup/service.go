@@ -10,13 +10,7 @@ import (
 type Repository interface {
 	CreateObject(context.Context, Object) error
 
-	CompleteObject(context.Context, Object) error
-
 	Object(context.Context, string) (Object, error)
-
-	Pending(context.Context) ([]Object, error)
-
-	Abort(context.Context, string) error
 
 	Candidates(context.Context, string, []string) ([]Chunk, error)
 
@@ -38,22 +32,17 @@ type BlockStore interface {
 }
 
 type Service struct {
-	Repo             Repository
-	Store            BlockStore
-	CacheEntries     int
-	CandidateQueries int64
-	CacheHits        int64
-	cache            *candidateCache
-	uploadBuffer     []byte
-	readBuffer       []byte
+	Repo         Repository
+	Store        BlockStore
+	cache        *candidateCache
+	uploadBuffer []byte
+	readBuffer   []byte
 }
 
 type UploadOptions struct {
-	BatchID   string
 	Name      string
 	BlockSize int
 	Hasher    hash.Hasher
-	Workers   int
 }
 
 func (s *Service) read(c Chunk) ([]byte, error) {
@@ -66,21 +55,6 @@ func (s *Service) read(c Chunk) ([]byte, error) {
 	}
 
 	return s.Store.Read(c)
-}
-
-func (s *Service) Recover(ctx context.Context) error {
-	objects, err := s.Repo.Pending(ctx)
-	if err != nil {
-		return err
-	}
-
-	for _, object := range objects {
-		if err := s.Repo.Abort(ctx, object.ID); err != nil {
-			return err
-		}
-	}
-
-	return nil
 }
 
 func writeAll(w io.Writer, p []byte) error {

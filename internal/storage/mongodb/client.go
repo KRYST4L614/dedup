@@ -3,7 +3,6 @@ package mongodb
 import (
 	"context"
 	"fmt"
-	"path/filepath"
 	"time"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
@@ -18,7 +17,7 @@ type Repository struct {
 	db     *mongo.Database
 }
 
-func Open(ctx context.Context, uri, database, dataDir string) (*Repository, error) {
+func Open(ctx context.Context, uri, database string) (*Repository, error) {
 	client, err := mongo.Connect(options.Client().ApplyURI(uri).SetServerSelectionTimeout(8 * time.Second))
 	if err != nil {
 		return nil, err
@@ -26,6 +25,7 @@ func Open(ctx context.Context, uri, database, dataDir string) (*Repository, erro
 
 	r := &Repository{client: client, db: client.Database(database)}
 	if err = client.Ping(ctx, nil); err == nil {
+
 		var hello struct {
 			SetName string `bson:"setName"`
 		}
@@ -38,25 +38,6 @@ func Open(ctx context.Context, uri, database, dataDir string) (*Repository, erro
 
 	if err == nil {
 		err = r.ensureIndexes(ctx)
-	}
-
-	if err == nil {
-		_, err = r.db.Collection("settings").UpdateOne(ctx, bson.M{"_id": "storage"},
-			bson.M{"$setOnInsert": bson.M{"data_dir": filepath.Clean(dataDir)}}, options.UpdateOne().SetUpsert(true))
-		if err == nil {
-			var setting struct {
-				DataDir string `bson:"data_dir"`
-			}
-
-			err = r.db.Collection("settings").FindOne(ctx, bson.M{"_id": "storage"}).Decode(&setting)
-			if err == nil && setting.DataDir != filepath.Clean(dataDir) {
-				err = fmt.Errorf(
-					"database is bound to data directory %q; use a separate database for %q",
-					setting.DataDir,
-					dataDir,
-				)
-			}
-		}
 	}
 
 	if err != nil {
