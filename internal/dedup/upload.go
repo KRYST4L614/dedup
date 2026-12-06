@@ -138,6 +138,9 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 		if err = s.Repo.AddPage(ctx, page); err != nil {
 			return object, err
 		}
+		if opt.Progress != nil {
+			opt.Progress(object.Size)
+		}
 	}
 
 	object.SHA256 = hex.EncodeToString(checksum.Sum(nil))

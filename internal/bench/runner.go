@@ -134,7 +134,7 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 
 	for repeat := 1; repeat <= cfg.Repeats; repeat++ {
 		fmt.Fprintf(log, "Repeat %d/%d: undedup\n", repeat, cfg.Repeats)
-		undedup, err := runUndedup(ctx, cfg, root, repeat)
+		undedup, err := runUndedup(ctx, cfg, root, repeat, log)
 		if err != nil {
 			return err
 		}
@@ -154,7 +154,7 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 					algorithm,
 					blockSize,
 				)
-				result, err := runDedup(ctx, app, cfg, root, repeat, algorithm, blockSize)
+				result, err := runDedup(ctx, app, cfg, root, repeat, algorithm, blockSize, log)
 				if err != nil {
 					return err
 				}
@@ -194,6 +194,7 @@ func runDedup(
 	repeat int,
 	algorithm string,
 	blockSize int,
+	log io.Writer,
 ) (result Result, err error) {
 	id := dedup.NewID()
 	dir := filepath.Join(root, id)
@@ -245,9 +246,11 @@ func runDedup(
 
 	var ids []string
 
+	uploadProgress := newRunProgress(log, "Upload")
 	start := time.Now()
 
 	err = walkSources(ctx, cfg, func(name string, reader io.Reader) error {
+		uploadProgress.beginFile(name)
 		object, err := service.Upload(
 			ctx,
 			reader,
@@ -255,6 +258,7 @@ func runDedup(
 				Name:      name,
 				Hasher:    h,
 				BlockSize: blockSize,
+				Progress:  uploadProgress.update,
 			},
 		)
 		if err != nil {
@@ -264,25 +268,33 @@ func runDedup(
 		ids = append(ids, object.ID)
 		result.Files++
 		result.LogicalBytes += object.Size
+		uploadProgress.completeFile(object.Size)
 		return nil
 	})
 	result.WriteSeconds = time.Since(start).Seconds()
 	if err != nil {
 		return result, err
 	}
+	uploadProgress.print(true)
 
 	if result.Files == 0 {
 		return result, fmt.Errorf("no files selected for bench")
 	}
 
+	readProgress := newRunProgress(log, "Restore")
 	start = time.Now()
 	for _, objectID := range ids {
-		if _, restoreErr := service.Restore(ctx, objectID, io.Discard); restoreErr != nil {
+		readProgress.beginFile(objectID)
+		writer := &progressWriter{writer: io.Discard, progress: readProgress}
+		object, restoreErr := service.Restore(ctx, objectID, writer)
+		if restoreErr != nil {
 			return result, restoreErr
 		}
+		readProgress.completeFile(object.Size)
 	}
 
 	result.ReadSeconds = time.Since(start).Seconds()
+	readProgress.print(true)
 	size, err := store.Bytes()
 	if err != nil {
 		return result, err
