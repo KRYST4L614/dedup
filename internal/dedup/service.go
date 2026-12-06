@@ -43,6 +43,9 @@ type UploadOptions struct {
 	Name      string
 	BlockSize int
 	Hasher    hash.Hasher
+
+	// Progress receives the cumulative file size after each stored manifest page.
+	Progress func(int64)
 }
 
 func (s *Service) read(c Chunk) ([]byte, error) {
