@@ -3,7 +3,6 @@ package cli
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -29,24 +28,8 @@ func NewRoot() *cobra.Command {
 			DisableDefaultCmd: true,
 		},
 	}
-	root.PersistentFlags().StringVar(
-		&a.config.MongoURI,
-		"mongo-uri",
-		a.config.MongoURI,
-		"MongoDB replica-set URI",
-	)
-	root.PersistentFlags().StringVar(
-		&a.config.Database,
-		"database",
-		a.config.Database,
-		"MongoDB database",
-	)
-	root.PersistentFlags().StringVar(
-		&a.config.DataDir,
-		"data-dir",
-		a.config.DataDir,
-		"Block storage directory",
-	)
+
+	root.SetHelpCommand(&cobra.Command{Hidden: true})
 	root.AddCommand(
 		a.uploadCommand(),
 		a.restoreCommand(),
@@ -76,7 +59,7 @@ func (a *app) withStore(ctx context.Context, fn func(*dedup.Service, *mongodb.Re
 
 	defer store.Close()
 
-	repo, err := mongodb.Open(ctx, a.config.MongoURI, a.config.Database, a.config.DataDir)
+	repo, err := mongodb.Open(ctx, a.config.MongoURI, a.config.Database)
 	if err != nil {
 		return err
 	}
@@ -88,11 +71,7 @@ func (a *app) withStore(ctx context.Context, fn func(*dedup.Service, *mongodb.Re
 		_ = repo.Close(cleanup)
 	}()
 
-	service := &dedup.Service{Repo: repo, Store: store, CacheEntries: dedup.DefaultCacheEntries}
-	if err := service.Recover(ctx); err != nil {
-		return fmt.Errorf("recover pending objects: %w", err)
-	}
-
+	service := &dedup.Service{Repo: repo, Store: store}
 	return fn(service, repo, store)
 }
 

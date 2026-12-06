@@ -19,7 +19,8 @@ import (
 )
 
 func (a *app) uploadCommand() *cobra.Command {
-	var blockSize, bits, workers, cacheEntries int
+
+	var blockSize int
 
 	var algorithm string
 
@@ -43,21 +44,15 @@ func (a *app) uploadCommand() *cobra.Command {
 				return err
 			}
 
-			h, err := hash.New(algorithm, bits)
+			h, err := hash.New(algorithm)
 			if err != nil {
 				return err
 			}
 
-			if workers < 0 || workers > 256 || cacheEntries < 0 || cacheEntries > 1000000 {
-				return fmt.Errorf("workers must be 0..256 and cache-entries 0..1000000")
-			}
-
 			return a.withStore(cmd.Context(), func(s *dedup.Service, _ *mongodb.Repository, _ *fs.Store) error {
-				s.CacheEntries = cacheEntries
-				batch := dedup.NewID()
 				start := time.Now()
 
-				var files, size, newChunks, reusedChunks, newBytes, reusedBytes int64
+				var files, size int64
 
 				var lastID string
 
@@ -66,11 +61,9 @@ func (a *app) uploadCommand() *cobra.Command {
 						cmd.Context(),
 						r,
 						dedup.UploadOptions{
-							BatchID:   batch,
 							Name:      name,
 							BlockSize: blockSize,
 							Hasher:    h,
-							Workers:   workers,
 						},
 					)
 					if err != nil {
@@ -79,10 +72,6 @@ func (a *app) uploadCommand() *cobra.Command {
 
 					files++
 					size += object.Size
-					newChunks += object.NewChunks
-					reusedChunks += object.ReusedChunks
-					newBytes += object.NewBytes
-					reusedBytes += object.ReusedBytes
 					lastID = object.ID
 					if files%100 == 0 {
 						fmt.Fprintf(cmd.ErrOrStderr(), "Uploaded %d files (%d bytes)\n", files, size)
@@ -91,7 +80,7 @@ func (a *app) uploadCommand() *cobra.Command {
 					return nil
 				})
 				if err != nil {
-					return fmt.Errorf("batch %s stopped after %d complete files: %w", batch, files, err)
+					return fmt.Errorf("upload stopped after %d files: %w", files, err)
 				}
 
 				if files == 0 {
@@ -99,21 +88,10 @@ func (a *app) uploadCommand() *cobra.Command {
 				}
 
 				summary := map[string]any{
-					"batch_id":          batch,
-					"files":             files,
-					"logical_bytes":     size,
-					"seconds":           time.Since(start).Seconds(),
-					"new_chunks":        newChunks,
-					"reused_chunks":     reusedChunks,
-					"new_bytes":         newBytes,
-					"reused_bytes":      reusedBytes,
-					"candidate_queries": s.CandidateQueries,
-					"cache_hit_hashes":  s.CacheHits,
+					"files":         files,
+					"logical_bytes": size,
+					"seconds":       time.Since(start).Seconds(),
 				}
-				if size > 0 {
-					summary["data_saving_percent"] = 100 * float64(reusedBytes) / float64(size)
-				}
-
 				if files == 1 {
 					summary["object_id"] = lastID
 				}
@@ -124,24 +102,6 @@ func (a *app) uploadCommand() *cobra.Command {
 	}
 	cmd.Flags().IntVar(&blockSize, "block-size", 4096, "Block size in bytes (1..16777216)")
 	cmd.Flags().StringVar(&algorithm, "hash", "sha256", "md5, sha256 or sha512")
-	cmd.Flags().IntVar(
-		&bits,
-		"hash-bits",
-		0,
-		"Fingerprint bits; 0 means full hash (small values force benchmark collisions)",
-	)
-	cmd.Flags().IntVar(
-		&workers,
-		"workers",
-		0,
-		"Hash workers: 0=auto (up to 8), 1=sequential, maximum 256",
-	)
-	cmd.Flags().IntVar(
-		&cacheEntries,
-		"cache-entries",
-		dedup.DefaultCacheEntries,
-		"Cached chunk candidates (0 disables cache)",
-	)
 	sourceFlags(cmd, &opt)
 	return cmd
 }

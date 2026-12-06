@@ -68,6 +68,7 @@ func (s *Store) ReadInto(c dedup.Chunk, buffer []byte) ([]byte, error) {
 
 	f := s.file
 	if f == nil || c.File != s.name {
+
 		var err error
 
 		f = s.readers[c.File]

@@ -15,9 +15,6 @@ func (r *Repository) ensureIndexes(ctx context.Context) error {
 			{Keys: bson.D{{Key: "algorithm", Value: 1}, {Key: "hash", Value: 1}}},
 			{Keys: bson.D{{Key: "ref_count", Value: 1}}},
 		},
-		"objects": {
-			{Keys: bson.D{{Key: "state", Value: 1}, {Key: "batch_id", Value: 1}}},
-		},
 		"pages": {
 			{
 				Keys: bson.D{

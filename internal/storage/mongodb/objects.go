@@ -2,13 +2,11 @@ package mongodb
 
 import (
 	"context"
-	"errors"
 	"fmt"
 
 	"dedup/internal/dedup"
 
 	"go.mongodb.org/mongo-driver/v2/bson"
-	"go.mongodb.org/mongo-driver/v2/mongo"
 	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
@@ -17,53 +15,12 @@ func (r *Repository) CreateObject(ctx context.Context, object dedup.Object) erro
 	return err
 }
 
-func (r *Repository) CompleteObject(ctx context.Context, object dedup.Object) error {
-	filter := hexFilter("_id", object.ID)
-	filter["state"] = "pending"
-	encoded, err := bson.Marshal(objectDoc(object))
-	if err != nil {
-		return err
-	}
-
-	var fields bson.M
-
-	if err := bson.Unmarshal(encoded, &fields); err != nil {
-		return err
-	}
-
-	delete(fields, "_id")
-	result, err := r.db.Collection("objects").UpdateOne(ctx, filter, bson.M{"$set": fields})
-	if err == nil && result.MatchedCount != 1 {
-		err = fmt.Errorf("pending object %s not found", object.ID)
-	}
-
-	return err
-}
-
 func (r *Repository) Object(ctx context.Context, id string) (dedup.Object, error) {
+
 	var object objectDocument
 
 	err := r.db.Collection("objects").FindOne(ctx, hexFilter("_id", id)).Decode(&object)
 	return object.model(), err
-}
-
-func (r *Repository) Pending(ctx context.Context) ([]dedup.Object, error) {
-	cursor, err := r.db.Collection("objects").Find(ctx, bson.M{"state": "pending"})
-	if err != nil {
-		return nil, err
-	}
-
-	defer cursor.Close(ctx)
-
-	var docs []objectDocument
-
-	err = cursor.All(ctx, &docs)
-	objects := make([]dedup.Object, len(docs))
-	for i, doc := range docs {
-		objects[i] = doc.model()
-	}
-
-	return objects, err
 }
 
 func (r *Repository) AddPage(ctx context.Context, page dedup.Page) error {
@@ -73,7 +30,7 @@ func (r *Repository) AddPage(ctx context.Context, page dedup.Page) error {
 			return err
 		}
 
-		return r.changeRefs(tx, page.Chunks, 1)
+		return r.addRefs(tx, page.Chunks)
 	})
 }
 
@@ -91,6 +48,7 @@ func (r *Repository) Pages(ctx context.Context, id string, visit func(dedup.Page
 
 	expected := 0
 	for cursor.Next(ctx) {
+
 		var document pageDocument
 
 		if err := cursor.Decode(&document); err != nil {
@@ -112,64 +70,9 @@ func (r *Repository) Pages(ctx context.Context, id string, visit func(dedup.Page
 	return cursor.Err()
 }
 
-func (r *Repository) Abort(ctx context.Context, id string) error {
-	object, err := r.Object(ctx, id)
-	if err != nil {
-		return err
-	}
-
-	if object.State != "pending" {
-		return nil
-	}
-
-	for {
-
-		err := r.transaction(ctx, func(tx context.Context) error {
-			var document pageDocument
-
-			if err := r.db.Collection("pages").FindOne(tx, hexFilter("object_id", id)).Decode(&document); err != nil {
-				return err
-			}
-
-			page := document.model()
-			if err := r.changeRefs(tx, page.Chunks, -1); err != nil {
-				return err
-			}
-
-			filter := hexFilter("object_id", id)
-			filter["number"] = page.Number
-			_, err := r.db.Collection("pages").DeleteOne(tx, filter)
-			return err
-		})
-		if errors.Is(err, mongo.ErrNoDocuments) {
-			break
-		}
-
-		if err != nil {
-			return err
-		}
-	}
-
-	filter := hexFilter("_id", id)
-	filter["state"] = "pending"
-	_, err = r.db.Collection("objects").UpdateOne(
-		ctx,
-		filter,
-		bson.M{"$set": bson.M{"state": "failed"}},
-	)
-	return err
-}
-
-func (r *Repository) List(ctx context.Context, batch string, limit int64) ([]dedup.Object, error) {
-	filter := bson.M{"state": "complete"}
-	if batch != "" {
-		filter["batch_id"] = bson.M{"$in": hexVariants(batch)}
-	}
-
-	cursor, err := r.db.Collection("objects").Find(ctx, filter,
-		options.Find().SetSort(bson.D{{Key: "created_at", Value: -1}, {Key: "_id", Value: 1}}).SetLimit(
-			limit,
-		))
+func (r *Repository) List(ctx context.Context) ([]dedup.Object, error) {
+	cursor, err := r.db.Collection("objects").Find(ctx, bson.M{},
+		options.Find().SetSort(bson.D{{Key: "_id", Value: 1}}))
 	if err != nil {
 		return nil, err
 	}

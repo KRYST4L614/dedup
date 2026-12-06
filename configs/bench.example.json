@@ -1,24 +1,27 @@
 {
   "sources": [
     "cache/linux-6.6.1.tar.gz",
-    "cache/linux-6.6.2.tar.gz"
+    "cache/linux-6.6.2.tar.gz",
+    "cache/linux-3.0.1.tar.gz"
   ],
   "block_sizes": [
+    4,
+    64,
     1024,
     4096,
     16384,
-    65536
+    32768,
+    65536,
+    131072,
+    262144,
+    524288,
+    1048576
   ],
   "hashes": [
     "md5",
     "sha256",
     "sha512"
   ],
-  "hash_bits": 0,
-  "workers": 0,
-  "cache_entries": 8192,
-  "repeats": 3,
-  "max_files": 100,
-  "max_bytes": 33554432,
+  "repeats": 5,
   "archive": "auto"
 }

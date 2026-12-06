@@ -7,6 +7,7 @@ import (
 )
 
 func (a *app) benchCommand() *cobra.Command {
+
 	var filename string
 
 	cmd := &cobra.Command{

@@ -3,7 +3,6 @@ package bench
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"os"
@@ -21,19 +20,17 @@ import (
 )
 
 type Config struct {
-	Sources      []string `json:"sources"`
-	BlockSizes   []int    `json:"block_sizes"`
-	Hashes       []string `json:"hashes"`
-	HashBits     int      `json:"hash_bits"`
-	Repeats      int      `json:"repeats"`
-	MaxFiles     int      `json:"max_files"`
-	MaxBytes     int64    `json:"max_bytes"`
-	Archive      string   `json:"archive"`
-	Workers      int      `json:"workers"`
-	CacheEntries *int     `json:"cache_entries"`
+	Sources    []string `json:"sources"`
+	BlockSizes []int    `json:"block_sizes"`
+	Hashes     []string `json:"hashes"`
+	Repeats    int      `json:"repeats"`
+	MaxFiles   int      `json:"max_files"`
+	MaxBytes   int64    `json:"max_bytes"`
+	Archive    string   `json:"archive"`
 }
 
 func Load(filename string) (Config, error) {
+
 	var cfg Config
 
 	f, err := os.Open(filename)
@@ -63,14 +60,6 @@ func Load(filename string) (Config, error) {
 		return cfg, fmt.Errorf("source limits cannot be negative")
 	}
 
-	if cfg.Workers < 0 || cfg.Workers > 256 {
-		return cfg, fmt.Errorf("workers must be 0..256")
-	}
-
-	if cfg.CacheEntries != nil && (*cfg.CacheEntries < 0 || *cfg.CacheEntries > 1000000) {
-		return cfg, fmt.Errorf("cache_entries must be 0..1000000")
-	}
-
 	if cfg.Archive == "" {
 		cfg.Archive = "auto"
 	}
@@ -86,7 +75,7 @@ func Load(filename string) (Config, error) {
 	}
 
 	for _, algorithm := range cfg.Hashes {
-		if _, err := hash.New(algorithm, cfg.HashBits); err != nil {
+		if _, err := hash.New(algorithm); err != nil {
 			return cfg, err
 		}
 	}
@@ -144,13 +133,13 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 	}
 
 	for repeat := 1; repeat <= cfg.Repeats; repeat++ {
-		fmt.Fprintf(log, "Repeat %d/%d: baseline\n", repeat, cfg.Repeats)
-		baseline, err := runBaseline(ctx, cfg, root, repeat)
+		fmt.Fprintf(log, "Repeat %d/%d: undedup\n", repeat, cfg.Repeats)
+		undedup, err := runUndedup(ctx, cfg, root, repeat)
 		if err != nil {
 			return err
 		}
 
-		results = append(results, baseline)
+		results = append(results, undedup)
 		for _, algorithm := range cfg.Hashes {
 			for _, blockSize := range cfg.BlockSizes {
 				if err := ctx.Err(); err != nil {
@@ -209,26 +198,18 @@ func runDedup(
 	id := dedup.NewID()
 	dir := filepath.Join(root, id)
 	database := app.Database + "_bench_" + id[:16]
-	cacheEntries := dedup.DefaultCacheEntries
-	if cfg.CacheEntries != nil {
-		cacheEntries = *cfg.CacheEntries
-	}
 
 	result = Result{
-		Mode:         "dedup",
-		RunID:        id,
-		Repeat:       repeat,
-		Hash:         algorithm,
-		BlockSize:    blockSize,
-		Workers:      cfg.Workers,
-		CacheEntries: cacheEntries,
+		Mode:      "dedup",
+		Repeat:    repeat,
+		Hash:      algorithm,
+		BlockSize: blockSize,
 	}
-	h, err := hash.New(algorithm, cfg.HashBits)
+	h, err := hash.New(algorithm)
 	if err != nil {
 		return result, err
 	}
 
-	result.HashBits = h.Bits
 	store, err := fs.Open(filepath.Join(dir, "blocks"))
 	if err != nil {
 		return result, err
@@ -236,7 +217,7 @@ func runDedup(
 
 	defer store.Close()
 
-	repo, err := mongodb.Open(ctx, app.MongoURI, database, dir)
+	repo, err := mongodb.Open(ctx, app.MongoURI, database)
 	if err != nil {
 		return result, err
 	}
@@ -260,7 +241,7 @@ func runDedup(
 		_ = repo.Close(cleanup)
 	}()
 
-	service := &dedup.Service{Repo: repo, Store: store, CacheEntries: cacheEntries}
+	service := &dedup.Service{Repo: repo, Store: store}
 
 	var ids []string
 
@@ -271,11 +252,9 @@ func runDedup(
 			ctx,
 			reader,
 			dedup.UploadOptions{
-				BatchID:   id,
 				Name:      name,
 				Hasher:    h,
 				BlockSize: blockSize,
-				Workers:   cfg.Workers,
 			},
 		)
 		if err != nil {
@@ -299,15 +278,7 @@ func runDedup(
 	start = time.Now()
 	for _, objectID := range ids {
 		if _, restoreErr := service.Restore(ctx, objectID, io.Discard); restoreErr != nil {
-			if ctx.Err() != nil {
-				return result, ctx.Err()
-			}
-
-			if !errors.Is(restoreErr, dedup.ErrVerification) {
-				return result, restoreErr
-			}
-
-			result.ErrorFiles++
+			return result, restoreErr
 		}
 	}
 

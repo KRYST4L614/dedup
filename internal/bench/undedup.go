@@ -13,7 +13,7 @@ import (
 	"dedup/internal/dedup"
 )
 
-func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (result Result, err error) {
+func runUndedup(ctx context.Context, cfg Config, root string, repeat int) (result Result, err error) {
 	id := dedup.NewID()
 	dir := filepath.Join(root, id)
 	if err := os.MkdirAll(dir, 0755); err != nil {
@@ -26,7 +26,8 @@ func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (resu
 		}
 	}()
 
-	result = Result{Mode: "baseline", RunID: id, Repeat: repeat}
+	result = Result{Mode: "undedup", Repeat: repeat}
+
 	type fileInfo struct{ filename, checksum string }
 
 	var files []fileInfo
@@ -66,7 +67,7 @@ func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (resu
 	}
 
 	if result.Files == 0 {
-		return result, fmt.Errorf("no files selected for baseline")
+		return result, fmt.Errorf("no files selected for undedup")
 	}
 
 	start = time.Now()
@@ -92,7 +93,7 @@ func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (resu
 		}
 
 		if hex.EncodeToString(h.Sum(nil)) != info.checksum {
-			result.ErrorFiles++
+			return result, fmt.Errorf("verification failed for %s", info.filename)
 		}
 	}
 
@@ -100,10 +101,13 @@ func runBaseline(ctx context.Context, cfg Config, root string, repeat int) (resu
 	result.Stats = dedup.Stats{
 		Objects:         result.Files,
 		LogicalBytes:    result.LogicalBytes,
-		UniqueBytes:     result.LogicalBytes,
 		LiveUniqueBytes: result.LogicalBytes,
 		ContainerBytes:  result.LogicalBytes,
-		TotalBytes:      result.LogicalBytes,
 	}
+	if result.LogicalBytes > 0 {
+		result.Stats.DedupRatio = 1
+		result.Stats.StorageRatio = 1
+	}
+
 	return result, nil
 }

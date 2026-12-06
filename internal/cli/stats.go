@@ -2,6 +2,7 @@ package cli
 
 import (
 	"dedup/internal/dedup"
+	"dedup/internal/format"
 	"dedup/internal/storage/fs"
 	"dedup/internal/storage/mongodb"
 	"fmt"
@@ -9,15 +10,15 @@ import (
 	"io"
 	"strings"
 	"text/tabwriter"
-	"time"
 )
 
 func (a *app) statsCommand() *cobra.Command {
+
 	var jsonOutput bool
 
 	cmd := &cobra.Command{
 		Use:   "stats",
-		Short: "Show logical size, physical blocks and MongoDB allocation",
+		Short: "Show file count, stored data and deduplication savings",
 		Args:  cobra.NoArgs,
 
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -50,20 +51,12 @@ func printStats(output io.Writer, s dedup.Stats) error {
 	rows := [][2]string{
 		{"METRIC", "VALUE"},
 		{"Objects", fmt.Sprint(s.Objects)},
-		{"Block references", fmt.Sprint(s.ReferencedChunks)},
 		{"Unique blocks (all)", fmt.Sprint(s.UniqueChunks)},
-		{"Orphan blocks", fmt.Sprint(s.OrphanChunks)},
 		{"Original data", humanBytes(s.LogicalBytes)},
 		{"Unique data in use", humanBytes(s.LiveUniqueBytes)},
-		{"Data avoided by deduplication", humanBytes(s.DataSavedBytes)},
-		{"Data reduction", fmt.Sprintf("%.2f%%", s.DataSavingPercent)},
-		{"Orphan data", humanBytes(s.OrphanBytes)},
+		{"Deduplication ratio", format.Ratio(s.DedupRatio)},
+		{"Storage ratio", format.Ratio(s.StorageRatio)},
 		{"Binary containers", humanBytes(s.ContainerBytes)},
-		{"MongoDB collections (allocated)", humanBytes(s.DatabaseBytes)},
-		{"MongoDB indexes (allocated)", humanBytes(s.IndexBytes)},
-		{"Metadata + indexes (allocated)", humanBytes(s.MetadataBytes)},
-		{"Total storage (accounted)", humanBytes(s.TotalBytes)},
-		{"Overall saving", fmt.Sprintf("%.2f%%", s.SavingPercent)},
 	}
 	for _, row := range rows {
 		if _, err := fmt.Fprintf(w, "%s\t%s\n", row[0], row[1]); err != nil {
@@ -91,21 +84,14 @@ func humanBytes(n int64) string {
 }
 
 func (a *app) listCommand() *cobra.Command {
-	var batch string
-
-	var limit int64
 
 	var jsonOutput bool
 
-	cmd := &cobra.Command{Use: "list", Short: "List complete objects and their restore IDs", Args: cobra.NoArgs,
+	cmd := &cobra.Command{Use: "list", Short: "List uploaded objects and their restore IDs", Args: cobra.NoArgs,
 
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if limit < 1 {
-				return fmt.Errorf("limit must be positive")
-			}
-
 			return a.withStore(cmd.Context(), func(_ *dedup.Service, repo *mongodb.Repository, _ *fs.Store) error {
-				objects, err := repo.List(cmd.Context(), batch, limit)
+				objects, err := repo.List(cmd.Context())
 				if err != nil {
 					return err
 				}
@@ -115,7 +101,7 @@ func (a *app) listCommand() *cobra.Command {
 				}
 
 				w := tabwriter.NewWriter(cmd.OutOrStdout(), 0, 4, 2, ' ', 0)
-				if _, err := fmt.Fprintln(w, "ID\tSIZE\tBLOCKS\tCREATED (UTC)\tNAME"); err != nil {
+				if _, err := fmt.Fprintln(w, "ID\tSIZE\tBLOCKS\tNAME"); err != nil {
 					return err
 				}
 
@@ -130,11 +116,10 @@ func (a *app) listCommand() *cobra.Command {
 					}, o.Name)
 					if _, err := fmt.Fprintf(
 						w,
-						"%s\t%s\t%d\t%s\t%s\n",
+						"%s\t%s\t%d\t%s\n",
 						o.ID,
 						humanBytes(o.Size),
 						o.Blocks,
-						o.CreatedAt.UTC().Format(time.DateTime),
 						name,
 					); err != nil {
 						return err
@@ -144,8 +129,6 @@ func (a *app) listCommand() *cobra.Command {
 				return w.Flush()
 			})
 		}}
-	cmd.Flags().StringVar(&batch, "batch", "", "Filter by upload batch")
-	cmd.Flags().Int64Var(&limit, "limit", 20, "Maximum objects to list")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Output machine-readable JSON")
 	return cmd
 }

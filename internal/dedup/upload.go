@@ -6,14 +6,13 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
-	"fmt"
 	"io"
-	"time"
 
 	"dedup/internal/chunker"
 )
 
 func NewID() string {
+
 	var value [16]byte
 
 	if _, err := rand.Read(value[:]); err != nil {
@@ -28,27 +27,9 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 		return object, err
 	}
 
-	if opt.Workers < 0 || opt.Workers > 256 {
-		return object, fmt.Errorf("workers must be between 0 and 256")
-	}
-
-	object = Object{ID: NewID(), BatchID: opt.BatchID, Name: opt.Name,
-		State: "pending", BlockSize: opt.BlockSize, Algorithm: opt.Hasher.Key(),
-		CreatedAt: time.Now().UTC()}
-	if err = s.Repo.CreateObject(ctx, object); err != nil {
-		return object, err
-	}
-
-	defer func() {
-		if err != nil {
-			cleanup, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-			defer cancel()
-
-			if abortErr := s.Repo.Abort(cleanup, object.ID); abortErr != nil {
-				err = fmt.Errorf("%w; rollback pending (will retry next write): %v", err, abortErr)
-			}
-		}
-	}()
+	algorithm := opt.Hasher.Key()
+	object = Object{ID: NewID(), Name: opt.Name,
+		BlockSize: opt.BlockSize, Algorithm: algorithm}
 
 	checksum := sha256.New()
 	reader := io.TeeReader(r, checksum)
@@ -81,12 +62,12 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 			break
 		}
 
-		hashes, hashErr := opt.Hasher.SumBatch(ctx, blocks, opt.Workers)
+		hashes, hashErr := opt.Hasher.SumBatch(ctx, blocks)
 		if hashErr != nil {
 			return object, hashErr
 		}
 
-		byHash, findErr := s.candidates(ctx, opt.Hasher.Key(), hashes)
+		byHash, findErr := s.candidates(ctx, algorithm, hashes)
 		if findErr != nil {
 			return object, findErr
 		}
@@ -96,6 +77,7 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 		var added []Chunk
 
 		for i, block := range blocks {
+
 			var match *Chunk
 
 			for _, candidate := range byHash[hashes[i]] {
@@ -123,7 +105,7 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 
 				c := Chunk{
 					ID:        NewID(),
-					Algorithm: opt.Hasher.Key(),
+					Algorithm: algorithm,
 					Hash:      hashes[i],
 					File:      file,
 					Offset:    offset,
@@ -132,11 +114,6 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 				added = append(added, c)
 				byHash[c.Hash] = append(byHash[c.Hash], c)
 				match = &c
-				object.NewChunks++
-				object.NewBytes += int64(len(block))
-			} else {
-				object.ReusedChunks++
-				object.ReusedBytes += int64(len(block))
 			}
 
 			page.Chunks = append(page.Chunks, match.ID)
@@ -154,10 +131,8 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 			}
 		}
 
-		if s.cache != nil {
-			for h, candidates := range byHash {
-				s.cache.put(opt.Hasher.Key()+"/"+h, candidates)
-			}
+		for h, candidates := range byHash {
+			s.cache.put(algorithm+"/"+h, candidates)
 		}
 
 		if err = s.Repo.AddPage(ctx, page); err != nil {
@@ -166,7 +141,7 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 	}
 
 	object.SHA256 = hex.EncodeToString(checksum.Sum(nil))
-	object.State = "complete"
-	err = s.Repo.CompleteObject(ctx, object)
+
+	err = s.Repo.CreateObject(ctx, object)
 	return object, err
 }

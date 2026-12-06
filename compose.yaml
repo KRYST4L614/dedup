@@ -19,5 +19,11 @@ services:
       retries: 30
       start_period: 5s
 
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 100.100.3.0/24
+
 volumes:
   mongo-data:
