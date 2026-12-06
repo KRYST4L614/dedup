@@ -17,6 +17,6 @@
     "sha256",
     "sha512"
   ],
-  "repeats": 3,
+  "repeats": 1,
   "archive": "auto"
 }

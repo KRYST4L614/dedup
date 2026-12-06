@@ -132,14 +132,15 @@ func Run(ctx context.Context, app config.Config, cfg Config, output, log io.Writ
 		}
 	}
 
-	for repeat := 1; repeat <= cfg.Repeats; repeat++ {
-		fmt.Fprintf(log, "Repeat %d/%d: undedup\n", repeat, cfg.Repeats)
-		undedup, err := runUndedup(ctx, cfg, root, repeat, log)
-		if err != nil {
-			return err
-		}
+	fmt.Fprintln(log, "undedup")
+	undedup, err := runUndedup(ctx, cfg, root, 1, log)
+	if err != nil {
+		return err
+	}
 
-		results = append(results, undedup)
+	results = append(results, undedup)
+
+	for repeat := 1; repeat <= cfg.Repeats; repeat++ {
 		for _, algorithm := range cfg.Hashes {
 			for _, blockSize := range cfg.BlockSizes {
 				if err := ctx.Err(); err != nil {
