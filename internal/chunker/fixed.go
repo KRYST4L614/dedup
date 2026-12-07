@@ -15,16 +15,6 @@ func ValidateSize(size int) error {
 	return nil
 }
 
-func Next(r io.Reader, size int) ([]byte, error) {
-	b := make([]byte, size)
-	n, err := io.ReadFull(r, b)
-	if err == io.ErrUnexpectedEOF {
-		err = nil
-	}
-
-	return b[:n], err
-}
-
 func ReadBatch(r io.Reader, buffer []byte, size int) ([][]byte, error) {
 	if err := ValidateSize(size); err != nil {
 		return nil, err

@@ -26,11 +26,8 @@ func (r *Repository) Object(ctx context.Context, id string) (dedup.Object, error
 func (r *Repository) AddPage(ctx context.Context, page dedup.Page) error {
 
 	return r.transaction(ctx, func(tx context.Context) error {
-		if _, err := r.db.Collection("pages").InsertOne(tx, pageDoc(page)); err != nil {
-			return err
-		}
-
-		return r.addRefs(tx, page.Chunks)
+		_, err := r.db.Collection("pages").InsertOne(tx, pageDoc(page))
+		return err
 	})
 }
 

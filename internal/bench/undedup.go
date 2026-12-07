@@ -109,10 +109,10 @@ func runUndedup(ctx context.Context, cfg Config, root string, repeat int, log io
 	result.ReadSeconds = time.Since(start).Seconds()
 	readProgress.print(true)
 	result.Stats = dedup.Stats{
-		Objects:         result.Files,
-		LogicalBytes:    result.LogicalBytes,
-		LiveUniqueBytes: result.LogicalBytes,
-		ContainerBytes:  result.LogicalBytes,
+		Objects:        result.Files,
+		LogicalBytes:   result.LogicalBytes,
+		UniqueBytes:    result.LogicalBytes,
+		ContainerBytes: result.LogicalBytes,
 	}
 	if result.LogicalBytes > 0 {
 		result.Stats.DedupRatio = 1
