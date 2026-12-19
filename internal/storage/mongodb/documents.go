@@ -50,7 +50,6 @@ type chunkDocument struct {
 	File      string    `bson:"file"`
 	Offset    int64     `bson:"offset"`
 	Size      int       `bson:"size"`
-	RefCount  int64     `bson:"ref_count"`
 }
 
 func chunkDoc(c dedup.Chunk) chunkDocument {
@@ -61,7 +60,6 @@ func chunkDoc(c dedup.Chunk) chunkDocument {
 		c.File,
 		c.Offset,
 		c.Size,
-		c.RefCount,
 	}
 }
 
@@ -73,7 +71,6 @@ func (c chunkDocument) model() dedup.Chunk {
 		File:      c.File,
 		Offset:    c.Offset,
 		Size:      c.Size,
-		RefCount:  c.RefCount,
 	}
 }
 

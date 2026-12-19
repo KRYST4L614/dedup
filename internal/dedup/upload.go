@@ -1,7 +1,6 @@
 package dedup
 
 import (
-	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/sha256"
@@ -83,17 +82,6 @@ func (s *Service) Upload(ctx context.Context, r io.Reader, opt UploadOptions) (o
 			for _, candidate := range byHash[hashes[i]] {
 				if candidate.Size != len(block) {
 					continue
-				}
-
-				stored, readErr := s.read(candidate)
-				if readErr != nil {
-					return object, readErr
-				}
-
-				if bytes.Equal(stored, block) {
-					copy := candidate
-					match = &copy
-					break
 				}
 			}
 

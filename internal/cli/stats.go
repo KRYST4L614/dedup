@@ -53,7 +53,7 @@ func printStats(output io.Writer, s dedup.Stats) error {
 		{"Objects", fmt.Sprint(s.Objects)},
 		{"Unique blocks (all)", fmt.Sprint(s.UniqueChunks)},
 		{"Original data", humanBytes(s.LogicalBytes)},
-		{"Unique data in use", humanBytes(s.LiveUniqueBytes)},
+		{"Unique data", humanBytes(s.UniqueBytes)},
 		{"Deduplication ratio", format.Ratio(s.DedupRatio)},
 		{"Storage ratio", format.Ratio(s.StorageRatio)},
 		{"Binary containers", humanBytes(s.ContainerBytes)},

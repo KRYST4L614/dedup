@@ -11,13 +11,10 @@ import (
 func (r *Repository) Stats(ctx context.Context, containerBytes int64) (dedup.Stats, error) {
 	s := dedup.Stats{ContainerBytes: containerBytes}
 	for _, collection := range []string{"objects", "chunks"} {
-		group := bson.M{"_id": nil, "count": bson.M{"$sum": 1}}
-		if collection == "objects" {
-			group["bytes"] = bson.M{"$sum": "$size"}
-		} else {
-			group["bytes"] = bson.M{"$sum": bson.M{"$cond": bson.A{
-				bson.M{"$gt": bson.A{"$ref_count", 0}}, "$size", 0,
-			}}}
+		group := bson.M{
+			"_id":   nil,
+			"count": bson.M{"$sum": 1},
+			"bytes": bson.M{"$sum": "$size"},
 		}
 
 		cursor, err := r.db.Collection(collection).Aggregate(ctx, bson.A{bson.M{"$group": group}})
@@ -41,12 +38,12 @@ func (r *Repository) Stats(ctx context.Context, containerBytes int64) (dedup.Sta
 		if collection == "objects" {
 			s.Objects, s.LogicalBytes = rows[0].Count, rows[0].Bytes
 		} else {
-			s.UniqueChunks, s.LiveUniqueBytes = rows[0].Count, rows[0].Bytes
+			s.UniqueChunks, s.UniqueBytes = rows[0].Count, rows[0].Bytes
 		}
 	}
 
-	if s.LiveUniqueBytes > 0 {
-		s.DedupRatio = float64(s.LogicalBytes) / float64(s.LiveUniqueBytes)
+	if s.UniqueBytes > 0 {
+		s.DedupRatio = float64(s.LogicalBytes) / float64(s.UniqueBytes)
 	}
 
 	metadataBytes, err := r.StorageBytes(ctx)

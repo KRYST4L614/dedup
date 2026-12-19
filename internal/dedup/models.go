@@ -7,7 +7,6 @@ type Chunk struct {
 	File      string `bson:"file" json:"file"`
 	Offset    int64  `bson:"offset" json:"offset"`
 	Size      int    `bson:"size" json:"size"`
-	RefCount  int64  `bson:"ref_count" json:"ref_count"`
 }
 
 type Object struct {
@@ -27,11 +26,11 @@ type Page struct {
 }
 
 type Stats struct {
-	Objects         int64   `json:"objects"`
-	LogicalBytes    int64   `json:"logical_bytes"`
-	UniqueChunks    int64   `json:"unique_chunks"`
-	ContainerBytes  int64   `json:"container_bytes"`
-	DedupRatio      float64 `json:"dedup_ratio"`
-	StorageRatio    float64 `json:"storage_ratio"`
-	LiveUniqueBytes int64   `json:"live_unique_bytes"`
+	Objects        int64   `json:"objects"`
+	LogicalBytes   int64   `json:"logical_bytes"`
+	UniqueChunks   int64   `json:"unique_chunks"`
+	ContainerBytes int64   `json:"container_bytes"`
+	DedupRatio     float64 `json:"dedup_ratio"`
+	StorageRatio   float64 `json:"storage_ratio"`
+	UniqueBytes    int64   `json:"unique_bytes"`
 }

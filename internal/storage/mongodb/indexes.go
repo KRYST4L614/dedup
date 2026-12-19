@@ -13,7 +13,6 @@ func (r *Repository) ensureIndexes(ctx context.Context) error {
 		"chunks": {
 
 			{Keys: bson.D{{Key: "algorithm", Value: 1}, {Key: "hash", Value: 1}}},
-			{Keys: bson.D{{Key: "ref_count", Value: 1}}},
 		},
 		"pages": {
 			{
