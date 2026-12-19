@@ -1,6 +1,8 @@
 module dedup
 
-go 1.21
+go 1.27.0
+
+toolchain go1.27.5
 
 require (
 	github.com/spf13/cobra v1.9.1
